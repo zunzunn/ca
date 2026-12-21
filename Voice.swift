@@ -8,7 +8,11 @@ import Speech
   private var recognizer: SFSpeechRecognizer?
   private var generation = UUID()
 
+  private var silence: Task<Void, Never>?
+  private var timeout: Task<Void, Never>?
   func stop() {
+    silence?.cancel()
+    timeout?.cancel()
     generation = UUID()
     engine?.stop()
     engine?.inputNode.removeTap(onBus: 0)
@@ -18,7 +22,7 @@ import Speech
     engine = nil
     active = false
   }
-  func toggle(_ assistant: Assistant) {
+  func toggle(_ assistant: Assistant, submit: (() -> Void)? = nil) {
     if active {
       stop()
       assistant.status = "Dictation stopped. Review your goal."
@@ -71,6 +75,20 @@ import Speech
         Task { @MainActor in
           guard let self, self.generation == token else { return }
           if let text { assistant.goal = prefix + text }
+          if let submit, error == nil, !assistant.goal.isEmpty {
+            self.silence?.cancel()
+            if finished {
+              self.stop()
+              submit()
+              return
+            }
+            self.silence = Task { @MainActor in
+              try? await Task.sleep(nanoseconds: 1_150_000_000)
+              guard !Task.isCancelled, self.generation == token else { return }
+              self.stop()
+              submit()
+            }
+          }
           if finished {
             self.stop()
             assistant.status = "Dictation ended. Review your goal."
@@ -79,7 +97,14 @@ import Speech
       }
       do {
         try mic.start()
-        assistant.status = "Listening on this Mac. Tap Stop dictation when finished."
+        assistant.status =
+          submit == nil ? "Listening on this Mac. Tap Stop dictation when finished." : "Listening…"
+        self.timeout = Task { @MainActor in
+          try? await Task.sleep(nanoseconds: 45_000_000_000)
+          guard !Task.isCancelled, self.generation == token else { return }
+          self.stop()
+          assistant.status = "Listening timed out. Try again."
+        }
       } catch {
         stop()
         assistant.status = "Could not start the microphone."

@@ -2,12 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-<key>CFBundleExecutable</key><string>ComputerAssistant</string>
-<key>CFBundleIdentifier</key><string>local.computerassistant.prototype</string>
-<key>CFBundleName</key><string>Computer Assistant</string>
+<key>CFBundleExecutable</key><string>Friday</string>
+<key>CFBundleIdentifier</key><string>local.friday.desktop</string>
+<key>CFBundleName</key><string>Friday</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>3</string>
-<key>CFBundleShortVersionString</key><string>0.3</string>
+<key>CFBundleVersion</key><string>4</string>
+<key>CFBundleShortVersionString</key><string>0.4</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSMicrophoneUsageDescription</key><string>Dictate a goal while the microphone is enabled.</string>

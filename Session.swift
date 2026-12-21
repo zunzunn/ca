@@ -4,45 +4,29 @@ import SwiftUI
 @MainActor final class SessionControls {
   var panel: NSPanel?
   var monitor: Any?
-  var shortcut: Any?
-  func install(_ assistant: Assistant) {
-    guard shortcut == nil else { return }
-    shortcut = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak assistant] event in
-      guard event.keyCode == 49,
-        event.modifierFlags.intersection(.deviceIndependentFlagsMask) == [.option], !event.isARepeat
-      else { return }
-      Task { @MainActor in
-        guard let assistant else { return }
-        if assistant.requestTask != nil {
-          assistant.cancelRequest()
-        } else {
-          NSApp.unhide(nil)
-          NSApp.activate(ignoringOtherApps: true)
-          NSApp.windows.first(where: { $0.canBecomeMain })?.makeKeyAndOrderFront(nil)
-        }
-      }
-    }
-  }
+  weak var voicePanel: NSPanel?
   func begin(_ assistant: Assistant) {
-    let hud = NSPanel(
-      contentRect: NSRect(x: 0, y: 0, width: 260, height: 46),
-      styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-    hud.isOpaque = false
-    hud.backgroundColor = .clear
-    hud.level = .floating
-    hud.hidesOnDeactivate = false
-    hud.canHide = false
-    hud.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-    hud.contentView = NSHostingView(rootView: StopBar(assistant: assistant))
-    let screen = NSScreen.screens.first {
-      ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
-        == assistant.displayID
+    if voicePanel == nil {
+      let hud = NSPanel(
+        contentRect: NSRect(x: 0, y: 0, width: 260, height: 46),
+        styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+      hud.isOpaque = false
+      hud.backgroundColor = .clear
+      hud.level = .floating
+      hud.hidesOnDeactivate = false
+      hud.canHide = false
+      hud.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+      hud.contentView = NSHostingView(rootView: StopBar(assistant: assistant))
+      let screen = NSScreen.screens.first {
+        ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+          == assistant.displayID
+      }
+      if let frame = (screen ?? NSScreen.screens.first)?.visibleFrame {
+        hud.setFrameOrigin(NSPoint(x: frame.midX - 130, y: frame.maxY - 54))
+      }
+      hud.orderFrontRegardless()
+      panel = hud
     }
-    if let frame = (screen ?? NSScreen.screens.first)?.visibleFrame {
-      hud.setFrameOrigin(NSPoint(x: frame.midX - 130, y: frame.maxY - 54))
-    }
-    hud.orderFrontRegardless()
-    panel = hud
     // Ignore events tagged by our own dispatcher. Any other key or mouse press yields control.
     monitor = NSEvent.addGlobalMonitorForEvents(matching: [
       .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel,
@@ -139,7 +123,7 @@ extension Assistant {
         }
         if localOnly {
           // The first preview is always reviewed. Subsequent navigation is limited to this plan.
-          guard approved, navigation, Local.isNavigation(next) else { return }
+          guard approved || quickVoice, navigation, Local.isNavigation(next) else { return }
         } else if !followUp || !autoScroll || next.action != "scroll" || steps >= limit {
           return
         }
@@ -177,7 +161,7 @@ extension Assistant {
 
 extension Assistant {
   func overlapsStop(_ x: Double?, _ y: Double?) -> Bool {
-    guard let panel = controls.panel, let x, let y else { return false }
+    guard let panel = controls.voicePanel ?? controls.panel, let x, let y else { return false }
     // AppKit uses a bottom-left origin, Quartz a top-left origin on the primary display.
     return panel.frame.contains(
       NSPoint(x: bounds.minX + x, y: CGDisplayBounds(CGMainDisplayID()).height - bounds.minY - y))

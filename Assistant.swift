@@ -191,6 +191,9 @@ struct WorkItem: Identifiable {
     if history.count > 10 { history.removeFirst(history.count - 10) }
   }
   let controls = SessionControls()
+  var quickVoice = false
+  var expectedPID: pid_t?
+  @Published var shortcutError = false
   @Published var onDevice = false
   @Published var localOnly = false {
     didSet {
@@ -264,7 +267,7 @@ struct WorkItem: Identifiable {
     }
     guard screenAllowed() else {
       status =
-        "Screen Recording permission is needed. Grant it to the app that launches this prototype."
+        "Screen Recording permission is needed. Allow Friday in System Settings."
       return
     }
     busy = true
@@ -281,6 +284,11 @@ struct WorkItem: Identifiable {
     if captureOverride == nil && (pid == nil || pid == ProcessInfo.processInfo.processIdentifier) {
       busy = false
       status = "Bring the target app forward and retry."
+      return
+    }
+    if let expectedPID, pid != expectedPID {
+      busy = false
+      status = "The active app changed. Try again."
       return
     }
     if previous != nil && pid != targetPID {
@@ -388,7 +396,8 @@ struct WorkItem: Identifiable {
       } catch {
         status =
           Task.isCancelled
-          ? "Request cancelled." : "Local vision unavailable. Check Ollama and qwen3-vl:2b."
+          ? "Request cancelled."
+          : "Local vision unavailable. Check Ollama and qwen3-vl:2b-instruct."
       }
       return
     }
@@ -535,10 +544,20 @@ struct WorkItem: Identifiable {
   var lastImage: Data?
 }
 #if !TESTING
-  @main struct ComputerAssistantApp: App {
+  @main struct FridayApp: App {
     @StateObject private var assistant = Assistant()
+    @Environment(\.openWindow) private var openWindow
     var body: some Scene {
-      Window("Computer Assistant", id: "main") {
+      MenuBarExtra("Friday", systemImage: "waveform.circle.fill") {
+        Button("Talk to Friday     ⌃ ,") { Friday.shared.toggle() }
+        Button("Show Friday") {
+          openWindow(id: "main")
+          NSApp.activate(ignoringOtherApps: true)
+        }
+        Divider()
+        Button("Quit Friday") { NSApp.terminate(nil) }
+      }
+      Window("Friday", id: "main") {
         Workspace(assistant: assistant).onAppear {
           NSApplication.shared.setActivationPolicy(.regular)
           NSApplication.shared.activate(ignoringOtherApps: true)

@@ -3,6 +3,7 @@ import ApplicationServices
 import SwiftUI
 
 struct Workspace: View {
+  @ObservedObject private var friday = Friday.shared
   @ObservedObject var assistant: Assistant
   @StateObject private var voice = Voice()
   @State private var key = ""
@@ -15,9 +16,14 @@ struct Workspace: View {
   var body: some View {
     VStack(spacing: 0) {
       HStack {
-        Image(systemName: "scope").font(.title).foregroundStyle(.teal)
-        Text("Computer Assistant").font(.title2.bold())
+        Image(systemName: "waveform.circle.fill").font(.title).foregroundStyle(.teal)
+        Text("Friday").font(.title2.bold())
         Spacer()
+        Button {
+          friday.toggle()
+        } label: {
+          Label("⌃ ,", systemImage: "mic.fill")
+        }.help("Talk to Friday")
         Text(assistant.latency).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
         Button {
           settings.toggle()
@@ -45,9 +51,21 @@ struct Workspace: View {
             .scrollContentBackground(.hidden).background(
               .background, in: RoundedRectangle(cornerRadius: 10)
             ).disabled(assistant.workLocked || voice.active)
-          Picker("Mode", selection: $assistant.localOnly) {
-            Text("NVIDIA vision").tag(false)
-            Text("Local commands").tag(true)
+          if assistant.shortcutError {
+            Text("Control–comma is already in use. Use the mic above.").foregroundStyle(.orange)
+          }
+          Picker(
+            "Mode",
+            selection: Binding(
+              get: { assistant.localOnly ? 2 : (assistant.onDevice ? 0 : 1) },
+              set: { mode in
+                assistant.localOnly = mode == 2
+                assistant.onDevice = mode == 0
+              })
+          ) {
+            Text("Friday · On device").tag(0)
+            Text("NVIDIA vision").tag(1)
+            Text("Local commands").tag(2)
           }.pickerStyle(.segmented).disabled(assistant.workLocked || voice.active)
           if assistant.localOnly {
             Text(
@@ -83,7 +101,10 @@ struct Workspace: View {
               Stepper("Limit  \(assistant.limit)", value: $assistant.limit, in: 1...20)
             }.disabled(assistant.workLocked)
             Text(
-              "Each step sends your goal, selected display and recent action labels to NVIDIA. Hide private content first. Only scrolling can run automatically."
+              assistant.onDevice
+                ? "Qwen3-VL 2B · " + friday.modelStatus
+                  + " · Screenshots stay on this Mac. Press Control–comma to talk."
+                : "Each step sends your goal, selected display and recent action labels to NVIDIA. Hide private content first. Only scrolling can run automatically."
             ).font(.caption).foregroundStyle(.secondary)
           }
           HStack {
@@ -214,8 +235,9 @@ struct Workspace: View {
         }
       }.padding()
     }.frame(minWidth: 590, idealWidth: 650, minHeight: 540, idealHeight: 750)
+      .disabled(friday.visible)
       .sheet(isPresented: $settings) { preferences }
-      .onAppear { assistant.controls.install(assistant) }
+      .onAppear { friday.install(assistant, voice: voice) }
       .onDisappear {
         voice.stop()
         speaker.stopSpeaking(at: .immediate)
@@ -288,7 +310,7 @@ struct Workspace: View {
         }
       }
       Text(
-        "Restart after granting access. Option–Space brings the app forward. Press a key or click during a request to interrupt it."
+        "Restart after granting access. Control–comma starts or stops Friday voice. Press a key or click during a request to interrupt it."
       ).font(.caption)
       Toggle("Read status and proposals aloud", isOn: $talk)
       HStack {
