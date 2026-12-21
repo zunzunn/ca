@@ -1,6 +1,6 @@
 # Computer Assistant
 
-A native macOS assistant for spoken and typed desktop tasks. Use **Local commands** for a single precise action, or **NVIDIA vision** for a goal that needs screen interpretation. The app previews the target and lets you correct it before acting.
+A native macOS assistant for spoken and typed desktop tasks. Use **Local commands** for precise actions and short workflows, or **NVIDIA vision** for a goal that needs screen interpretation. The app previews the target and lets you correct it before acting.
 
 ## Run on your Mac
 
@@ -19,12 +19,27 @@ open ComputerAssistant.app
 
 The app checks Keychain first, then the launching process's NVIDIA_API_KEY. Finder may lack your shell environment. Removing the Keychain entry leaves the environment variable alone. Never commit a key or put it in a goal.
 
+## Local workflows
+
+Choose **Local commands** and enter up to 12 commands. For example, to move focus and prepare a draft, try the following on a disposable form.
+
+```text
+Press Tab
+Type Hello
+```
+
+You can also dictate “Press Tab then Type Hello”. Use a newline after Type or Click. The word “then” inside a text value or label is preserved. The app checks the entire command list before capturing. Review the active command and the upcoming steps in the list.
+
+**Continue scrolling and navigating after approval** is off by default. If you enable it, the first action still needs approval. Later scrolls, Tab, Home, End, Page Up and Page Down can run automatically in the same foreground app. Tab may change the focused control. Clicks, text entry and other keys pause for review. Review the focused field before approving text. If interrupted, edit out any finished commands before starting again.
+
+Use `Find pricing` to highlight the first matching text on the selected display. If necessary, Find proposes up to five downward scrolls at the display center. Place the document under that point. Find must come last. It never clicks a match. Fast OCR may miss small or stylized text.
+
 ## Controls and limits
 
 - Local commands include `Press Tab`, `Type Hello`, `Scroll up` and `Click Continue`. Apple Vision must find one exact visible line for a click. Local mode keeps the screenshot on this Mac.
 - Cloud mode supports move, click, double-click, right-click, drag, scroll, plain text and selected named keys. Recheck requests the next step after an attempted action. The default session cap is eight attempts. Auto-scroll is optional and requires rechecking. Other actions require approval.
 - Option–Space brings the app forward from another app or interrupts an active request. Global input monitoring depends on macOS permissions. A physical key press, mouse press or scroll in another app also requests cancellation. Cancellation cannot recall a sent request or undo posted input.
-- The assistant hides during capture. It checks the frontmost app and compares full PNGs before acting. Animation, a clock or a blinking caret can stop a valid step. Same pixels cannot guarantee the same focus. An unchanged image after input pauses follow-up. Inspect the outcome yourself.
+- The assistant hides during capture. It checks the frontmost app and compares full PNGs before acting. Animation, a clock or a blinking caret can stop a valid step. Same pixels cannot guarantee the same focus. Follow-up waits for two matching captures different from the original, with a 1.4-second polling budget. Unchanged or continuously changing screens pause the workflow. Inspect the outcome yourself.
 - Save task lists explicitly. JSON exports contain unencrypted goals and states. Loading an empty workspace queues previously active tasks. Clear session removes the preview and attempts, preserving active task text.
 
 ## Model and performance
@@ -35,6 +50,6 @@ The default [Nemotron 3.5 Super VL](https://build.nvidia.com/nvidia/nemotron-3.5
 
 ## Verification
 
-Run `sh test.sh` offline for validation, fake transport and input, cancellation, archives, session bounds, provider errors and synthetic OCR. Run `sh check-vision.sh` with NVIDIA_API_KEY set for the optional live synthetic test. It may consume API quota. Both tests avoid real desktop input.
+Run `sh test.sh` offline for validation, fake transport and input, cancellation, archives, session bounds, provider errors and synthetic OCR, workflow permissions and transient frames. Run `sh check-vision.sh` with NVIDIA_API_KEY set for the optional live synthetic test. It may consume API quota. Both tests avoid real desktop input.
 
 For live validation, use the disposable page first. Check the pointer marker, scroll direction, keyboard focus, drag cancellation, screen changes during review and the stop button. Repeat on each display scale. See [design notes](HOW_IT_WORKS.md) for planned capabilities and archive details.
