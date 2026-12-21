@@ -191,6 +191,7 @@ struct WorkItem: Identifiable {
     if history.count > 10 { history.removeFirst(history.count - 10) }
   }
   let controls = SessionControls()
+  @Published var onDevice = false
   @Published var localOnly = false {
     didSet {
       plan = []
@@ -256,8 +257,8 @@ struct WorkItem: Identifiable {
       status = "Enter a goal first."
       return
     }
-    let key = localOnly ? "" : (keyProvider() ?? "")
-    guard localOnly || !key.isEmpty else {
+    let key = (localOnly || onDevice) ? "" : (keyProvider() ?? "")
+    guard localOnly || onDevice || !key.isEmpty else {
       status = "Save a key in NVIDIA settings or set NVIDIA_API_KEY."
       return
     }
@@ -371,6 +372,24 @@ struct WorkItem: Identifiable {
         result == nil
         ? "No unique match. Check the command or use an exact visible label."
         : "Review the local step."
+      return
+    }
+    if onDevice {
+      let started = Date()
+      defer { busy = false }
+      status = "Friday is looking at the screen…"
+      do {
+        let result = try await Brain.shared.propose(
+          goal: goal, history: history, image: image, size: bounds.size)
+        try Task.checkCancellation()
+        proposal = result
+        latency = String(format: "Qwen · %.2f s", Date().timeIntervalSince(started))
+        status = "Review Friday’s suggestion."
+      } catch {
+        status =
+          Task.isCancelled
+          ? "Request cancelled." : "Local vision unavailable. Check Ollama and qwen3-vl:2b."
+      }
       return
     }
     let instruction =
