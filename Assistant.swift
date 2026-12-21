@@ -161,32 +161,11 @@ didPost = true; recordAttempt(p.action); busy = false; status = "Step attempted.
 @Published var preview: NSImage?
 var lastImage: Data?
 }
-struct ContentView: View {
-@ObservedObject var assistant: Assistant
-var body: some View {
-VStack(alignment: .leading, spacing: 10) {
-Text("Computer Assistant").font(.title)
-Text("Each request sends the goal, screenshot, and recent action labels to NVIDIA. Review every proposed action before it runs.").font(.caption)
-TextEditor(text: $assistant.goal).frame(height: 70).border(.gray).disabled(assistant.busy || assistant.proposal != nil).disabled(assistant.requestTask != nil)
-DisclosureGroup("Tasks") { Button("Queue current goal") { assistant.queueGoal() }; ScrollView { VStack(alignment: .leading) { ForEach(assistant.work) { item in HStack { Text("\(item.state.rawValue): \(item.goal)").lineLimit(1); Spacer(); if item.state == .queued { Button("Activate") { assistant.activateWork(item.id) } }; if item.state == .active { Button("Pause") { assistant.pauseWork(item.id) };Button("Mark done") { assistant.finishWork(item.id) } } else { Button("Remove") { assistant.removeWork(item.id) } } } } } }.frame(maxHeight: 120) }.disabled(assistant.workLocked)
-HStack { Button("Save list…") { assistant.saveTasks() }.disabled(assistant.workLocked || assistant.work.isEmpty); Button("Load list…") { assistant.loadTasks() }.disabled(assistant.workLocked || !assistant.work.isEmpty) }
-Text("Plain-text JSON includes task goals and states only. Load into an empty list; active tasks return queued. Nothing is saved automatically.").font(.caption)
-HStack { Button("Capture and request one step") { assistant.startRequest() }.disabled(assistant.busy || assistant.proposal != nil || assistant.requestTask != nil); Button("Cancel request") { assistant.cancelRequest() }.disabled(assistant.requestTask == nil); Button("Discard") { assistant.proposal = nil; assistant.status = "Proposal discarded." }.disabled(assistant.proposal == nil || assistant.busy) }
-Text(assistant.status).font(.caption)
-if !assistant.history.isEmpty { Text("Recent attempts (unverified): \(assistant.history.joined(separator: ", "))").font(.caption); Button("Clear history") { assistant.history = [] }.disabled(assistant.busy || assistant.proposal != nil || assistant.requestTask != nil) }
-if let image = assistant.preview { Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: 500, maxHeight: 190).border(.gray) }
-if let p = assistant.proposal {
-Text("Proposed: \(p.action)").font(.headline)
-Text(p.reason)
-Text("x: \(p.x.map { String($0) } ?? "–"), y: \(p.y.map { String($0) } ?? "–")   key: \(p.key ?? "–")").font(.caption)
-if let dy = p.dy { Text("Scroll dy: \(dy) pixels (positive is up)").font(.caption) }
-if let value = p.text { Text("Text: \(value)").textSelection(.enabled) }
-Button(p.action == "done" ? "Finish" : "Approve and execute") { assistant.startRequest(approved:true) }.disabled(assistant.busy)
-}
-Spacer()
-}.padding().frame(minWidth: 540, minHeight: 500)
-}
-}
 #if !TESTING
-@main struct ComputerAssistantApp: App { @StateObject private var assistant = Assistant(); var body: some Scene { WindowGroup { ContentView(assistant: assistant).onAppear { NSApplication.shared.setActivationPolicy(.regular); NSApplication.shared.activate(ignoringOtherApps: true) } } } }
+@main struct ComputerAssistantApp: App {
+@StateObject private var assistant = Assistant()
+var body: some Scene {
+Window("Computer Assistant",id:"main") { Workspace(assistant:assistant).onAppear { NSApplication.shared.setActivationPolicy(.regular); NSApplication.shared.activate(ignoringOtherApps:true) } }
+}
+}
 #endif

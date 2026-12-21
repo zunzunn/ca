@@ -10,5 +10,7 @@
 <key>CFBundleShortVersionString</key><string>0.1</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSMicrophoneUsageDescription</key><string>Dictate a goal while the microphone is enabled.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>Transcribe spoken goals on this Mac.</string>
 </dict>
 </plist>
