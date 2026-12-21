@@ -94,7 +94,7 @@ extension Assistant {
           await run()
           guard didPost, !Task.isCancelled else { return }
           steps += 1
-          guard followUp, steps < limit else {
+          guard !localOnly, followUp, steps < limit else {
             if steps >= limit { status = "Step limit reached. Inspect the result." }
             return
           }
@@ -110,7 +110,9 @@ extension Assistant {
           proposal = nil
           return
         }
-        guard followUp, autoScroll, next.action == "scroll", steps < limit else { return }
+        guard !localOnly, followUp, autoScroll, next.action == "scroll", steps < limit else {
+          return
+        }
         execute = true
       }
     }

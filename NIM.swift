@@ -93,23 +93,26 @@ enum NIM {
 }
 
 extension NIM {
-  // Probe the actual vision path without requesting screen access or posting any input.
-  @MainActor static func probe(key: String, model: String) async -> (Bool, String) {
-    let a = Assistant(bounds: CGRect(x: 0, y: 0, width: 640, height: 400))
+  @MainActor static func sample() -> Data {
     let bitmap = NSBitmapImageRep(
       bitmapDataPlanes: nil, pixelsWide: 640, pixelsHigh: 400, bitsPerSample: 8, samplesPerPixel: 4,
       hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
     NSColor.white.setFill()
-    a.bounds.fill()
+    NSRect(x:0,y:0,width:640,height:400).fill()
     NSColor.blue.setFill()
     NSRect(x: 380, y: 80, width: 160, height: 60).fill()
     ("Continue" as NSString).draw(
       at: NSPoint(x: 408, y: 96),
       withAttributes: [.font: NSFont.systemFont(ofSize: 22), .foregroundColor: NSColor.white])
     NSGraphicsContext.restoreGraphicsState()
-    let bytes = bitmap.representation(using: .png, properties: [:])!
+    return bitmap.representation(using: .png, properties: [:])!
+  }
+  // Probe the actual vision path without requesting screen access or posting any input.
+  @MainActor static func probe(key: String, model: String) async -> (Bool, String) {
+    let a = Assistant(bounds: CGRect(x: 0, y: 0, width: 640, height: 400))
+    let bytes = sample()
     a.screenAllowed = { true }
     a.hideUI = {}
     a.showUI = {}

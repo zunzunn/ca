@@ -45,15 +45,25 @@ struct Workspace: View {
             .scrollContentBackground(.hidden).background(
               .background, in: RoundedRectangle(cornerRadius: 10)
             ).disabled(assistant.workLocked || voice.active)
-          HStack {
-            Toggle("Recheck after actions", isOn: $assistant.followUp)
-            Toggle("Auto-scroll", isOn: $assistant.autoScroll).disabled(!assistant.followUp)
-            Spacer()
-            Stepper("Limit  \(assistant.limit)", value: $assistant.limit, in: 1...20)
-          }.disabled(assistant.workLocked)
-          Text(
-            "Each step sends your goal, selected display and recent action labels to NVIDIA. Hide private content first. Only scrolling can run automatically."
-          ).font(.caption).foregroundStyle(.secondary)
+          Picker("Mode", selection: $assistant.localOnly) {
+            Text("NVIDIA vision").tag(false)
+            Text("Local commands").tag(true)
+          }.pickerStyle(.segmented).disabled(assistant.workLocked || voice.active)
+          if assistant.localOnly {
+            Text(
+              "Stays on this Mac. Try “Click Continue”, “Scroll down”, “Press Tab” or “Type Hello”. Click requires one exact text match."
+            ).font(.caption)
+          } else {
+            HStack {
+              Toggle("Recheck after actions", isOn: $assistant.followUp)
+              Toggle("Auto-scroll", isOn: $assistant.autoScroll).disabled(!assistant.followUp)
+              Spacer()
+              Stepper("Limit  \(assistant.limit)", value: $assistant.limit, in: 1...20)
+            }.disabled(assistant.workLocked)
+            Text(
+              "Each step sends your goal, selected display and recent action labels to NVIDIA. Hide private content first. Only scrolling can run automatically."
+            ).font(.caption).foregroundStyle(.secondary)
+          }
           HStack {
             Image(systemName: "waveform.path.ecg").foregroundStyle(.teal)
             Text(assistant.status).textSelection(.enabled)
@@ -77,17 +87,31 @@ struct Workspace: View {
           if let image = assistant.preview {
             Image(nsImage: image).resizable().scaledToFit().overlay {
               GeometryReader { geo in
+                if let p = assistant.proposal,
+                  ["click", "move", "right_click", "double_click", "scroll", "drag"].contains(
+                    p.action), !assistant.busy
+                {
+                  Color.clear.contentShape(Rectangle()).onTapGesture { point in
+                    guard assistant.requestTask == nil else { return }
+                    assistant.proposal?.x = point.x / geo.size.width * assistant.bounds.width
+                    assistant.proposal?.y = point.y / geo.size.height * assistant.bounds.height
+                    assistant.status = "Target adjusted. Check the marker before approving."
+                  }
+                }
                 if let p = assistant.proposal, let x = p.x, let y = p.y,
                   x.isFinite && y.isFinite && x >= 0 && y >= 0 && x < assistant.bounds.width
                     && y < assistant.bounds.height
                 {
                   Circle().stroke(.red, lineWidth: 3).background(.white.opacity(0.35), in: Circle())
-                    .frame(width: 22, height: 22).position(
+                    .allowsHitTesting(false).frame(width: 22, height: 22).position(
                       x: geo.size.width * x / assistant.bounds.width,
                       y: geo.size.height * y / assistant.bounds.height)
                 }
               }
             }.frame(maxHeight: 280)
+            if assistant.proposal?.x != nil {
+              Text("Click the preview to adjust the target.").font(.caption)
+            }
           }
           if !assistant.history.isEmpty {
             Text("Attempts  " + assistant.history.joined(separator: " → ")).font(.caption)
