@@ -100,7 +100,7 @@ extension NIM {
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
     NSColor.white.setFill()
-    NSRect(x:0,y:0,width:640,height:400).fill()
+    NSRect(x: 0, y: 0, width: 640, height: 400).fill()
     NSColor.blue.setFill()
     NSRect(x: 380, y: 80, width: 160, height: 60).fill()
     ("Continue" as NSString).draw(

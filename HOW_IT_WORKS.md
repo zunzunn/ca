@@ -46,16 +46,7 @@ Test on a disposable local window first: capture dimensions, coordinate scaling,
 
 ## Current project state
 
-Assistant.swift is a proof-of-concept, not Skydive. It builds and opens a macOS window. The empty-goal check was tested; live model requests, screen capture, accessibility input, and coordinate accuracy have not been tested end to end.
-
-On each explicit request it captures the primary display and sends the goal and image to OpenAI. It proposes one click, text entry, named key, or completion at a time. Review the screenshot and proposal, then approve or discard it. After an action, request a fresh step and inspect the outcome yourself.
-
-It does not yet provide voice, scrolling, shortcuts, multiple displays, automatic verification, robust interruption handling, or a continuous autonomous loop. The earlier sections describe the design and future work, not a claim that those features are implemented.
-
-To rebuild in this directory: swiftc -parse-as-library Assistant.swift -o ComputerAssistant
-To run: set OPENAI_API_KEY securely in the launching shell, then run ./ComputerAssistant. The key is not included in this project. Model use may incur API charges.
-
-The launching app may need macOS Screen Recording permission to capture and Accessibility permission to post input. Grant permissions yourself in Privacy & Security when you are ready. Do not use sensitive screens or approve consequential actions without reviewing them. The screenshot is sent to OpenAI when you press the request button.
+See the [README](README.md) for the shipped workflow, build instructions, data flow and test coverage. The capability inventory below is a design reference. Some features remain experimental or unimplemented.
 
 ## Capability inventory and detailed design
 
@@ -140,24 +131,6 @@ Evaluate end-to-end tasks with measurable success, false-action, interruption-re
 ### Delivery roadmap
 
 First, document the intended behavior and boundaries. Next, harden the manual one-step prototype: stable app identity, permission onboarding, secure key handling, validation and a disposable test harness. Then add fresh-screen verification, interruption handling and a limited action set. Only after those pass tests, add richer input, multi-display, task persistence, annotations and optional voice. Broader autonomy and integrations should be opt-in and evaluated separately.
-
-Open decisions include the model provider and budget, supported macOS versions, distribution and signing, whether voice is local or remote, retention defaults, which actions need review, and the desired initial workflows. These decisions affect cost, privacy and complexity. The existing draft remains a prototype; the full inventory above is planned behavior, not a claim that it already works.
-
-## Prototype update
-
-The current source now supports one reviewed click, bounded vertical scroll, text entry, a small named-key set, or a done proposal per request. The scroll amount is shown for review. It is still a manual, single-step proof of concept, not Skydive or the complete design above.
-
-Before a proposed action, the app hides itself and captures the primary display again. It discards the proposal if the new PNG bytes differ from the captured image or capture fails. This intentionally strict check may reject harmless changes such as clocks or animation; it does not prove focus, intent, or safety, and cannot prevent a change after the check. There is no user-input interruption detector or automatic post-action verification yet. Inspect the outcome yourself.
-
-The local ComputerAssistant.app was built and ad-hoc signed with Info.plist. It is not notarized. Rebuilding may affect macOS permission identity. The bundle was launched and its missing-key guard was checked. To use a key from a shell environment, launch ComputerAssistant.app/Contents/MacOS/ComputerAssistant from that shell; a Finder launch may not inherit it. Do not put the key in the project or shell history. Screen Recording and Accessibility permissions must be granted by the user to the appropriate app if they choose to test it. Each request sends the goal and primary-display screenshot to OpenAI and may incur charges.
-
-SafetyTests.swift exercises ten rejected proposals, the empty-goal and missing-key guards, and JSON decoding without posting input or calling the API. It passed locally with: swiftc -parse-as-library -D TESTING Assistant.swift SafetyTests.swift -o SafetyTests && env -u OPENAI_API_KEY ./SafetyTests
-
-The live API request, screen capture, fresh-image comparison, coordinate mapping, scroll direction, focus behavior, and input posting have not been tested end to end. Use a disposable local test app before relying on any action. No autonomous loop, voice, annotations, multi-display handling, persistent task memory, or full consent policy is implemented.
-The goal field is locked during a request or while a proposal awaits review; discard the proposal to edit it. `TestTarget.html` is a local, disposable page with a button, text field and scroll area for later manual testing. It does not send data. Its presence does not imply the assistant has been tested against it.
-Cancel request cooperatively cancels the request task and rejects a late response; it cannot recall a screenshot already sent and is not an emergency stop for an executing action. A pre-cancelled task guard passed locally, but live in-flight cancellation is untested. The test page's button, field and scroller were checked manually in Safari, not through the assistant.
-FlowTests.swift uses injected test doubles for permission checks, capture, transport, UI hiding and event output. It exercises proposal review, simulated approval, changed or failed capture, denied Accessibility, and cancellation during a fake transport and before capture. It does not validate actual screen capture, focus, coordinates, input posting, server behavior, or live cancellation. Run: swiftc -parse-as-library -D TESTING Assistant.swift FlowTests.swift -o FlowTests && ./FlowTests
-Cancellation during the pre-capture delay now restores the UI and returns before capture. Cancellation is cooperative and still cannot retract data already sent or stop an already executing action.
 
 ### Task lists
 
