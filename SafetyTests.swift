@@ -25,8 +25,9 @@ assistant.goal = ""
 await assistant.ask()
 precondition(assistant.status == "Enter a goal first.")
 assistant.goal = "Open Notes"
+assistant.keyProvider = { nil }
 await assistant.ask()
-precondition(assistant.status.contains("OPENAI_API_KEY"))
+precondition(assistant.status.contains("NVIDIA_API_KEY"))
 let malformed = Data("{\"action\":\"click\"}".utf8)
 precondition((try? JSONDecoder().decode(Proposal.self, from: malformed)) == nil)
 let json = Data("{\"action\":\"scroll\",\"reason\":\"test\",\"x\":10,\"y\":20,\"dy\":-100}".utf8)
