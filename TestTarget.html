@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Computer Assistant Test Target</title>
+        <style>
+            body {
+                font:
+                    18px system-ui,
+                    sans-serif;
+                background: #eef2f7;
+                color: #17243a;
+                margin: 0;
+            }
+            main {
+                max-width: 760px;
+                margin: 40px auto;
+                padding: 28px;
+                background: white;
+                border-radius: 16px;
+            }
+            button {
+                background: #126c45;
+                color: white;
+                border: 0;
+                border-radius: 8px;
+                padding: 14px 22px;
+                font: inherit;
+                cursor: pointer;
+            }
+            input {
+                display: block;
+                margin: 8px 0 24px;
+                padding: 12px;
+                font: inherit;
+                width: 80%;
+            }
+            .scroller {
+                height: 180px;
+                overflow: auto;
+                border: 2px solid #52708a;
+                padding: 16px;
+            }
+            .spacer {
+                height: 500px;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <h1>Disposable test target</h1>
+            <p>
+                This local page sends nothing to a server. Use it to test
+                reviewed actions on harmless controls.
+            </p>
+            <button
+                type="button"
+                onclick="
+                    document.getElementById('result').textContent =
+                        'Button clicked'
+                "
+            >
+                Click test button
+            </button>
+            <p id="result" aria-live="polite">Not clicked</p>
+            <label for="field">Test input</label>
+            <input
+                id="field"
+                type="text"
+                placeholder="Type a harmless phrase"
+            />
+            <p>
+                Scroll inside the bordered region to reveal the bottom marker.
+            </p>
+            <div class="scroller" tabindex="0" aria-label="Test scroll region">
+                <strong>Top marker</strong>
+                <div class="spacer"></div>
+                <strong>Bottom marker</strong>
+            </div>
+        </main>
+    </body>
+</html>

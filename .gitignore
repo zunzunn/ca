@@ -1,0 +1,7 @@
+.DS_Store
+.env*
+*.app/
+ComputerAssistant
+*Tests
+.build/
+Tasks.json
