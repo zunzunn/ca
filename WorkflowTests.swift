@@ -59,6 +59,30 @@ import AppKit
     precondition(
       frames.isEmpty && a.lastImage == Data("ready".utf8) && a.proposal?.action == "scroll")
     a.proposal = nil
+    a.quickVoice = true
+    a.navigation = true
+    a.settleNS = 0
+    a.expectedPID = pid
+    a.captureOverride = { Data("quick-\(attempts.count)".utf8) }
+    a.postOverride = { attempts.append($0.action) }
+    a.goal = "Scroll down"
+    await session()
+    precondition(a.steps == 1 && attempts.last == "scroll")
+    let before = attempts.count
+    a.goal = "Type hello"
+    await session()
+    precondition(a.proposal?.text == "hello" && attempts.count == before)
+    a.proposal = nil
+    a.goal = "Press Enter"
+    await session()
+    precondition(a.proposal?.key == "enter" && attempts.count == before)
+    a.proposal = nil
+    a.expectedPID = pid + 1
+    a.goal = "Scroll up"
+    await session()
+    precondition(attempts.count == before && a.status.contains("active app changed"))
+    a.quickVoice = false
+    a.expectedPID = nil
     let sample = NIM.sample()
     a.captureOverride = { sample }
     a.goal = "Find CONTINUE"
