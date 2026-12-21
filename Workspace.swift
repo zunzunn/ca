@@ -51,8 +51,30 @@ struct Workspace: View {
           }.pickerStyle(.segmented).disabled(assistant.workLocked || voice.active)
           if assistant.localOnly {
             Text(
-              "Stays on this Mac. Try “Click Continue”, “Scroll down”, “Press Tab” or “Type Hello”. Click requires one exact text match."
+              "One command per line. Try “Press Tab then Type Hello” or “Find pricing”. Find scans up to five scrolls and must come last."
             ).font(.caption)
+            Toggle("Continue scrolling and navigating after approval", isOn: $assistant.navigation)
+              .disabled(assistant.workLocked)
+            if assistant.navigation {
+              Text(
+                "After approval, Scroll, Find, Tab, Home, End and Page Up/Down can continue in the same app. Other steps pause for review."
+              ).font(.caption).foregroundStyle(.secondary)
+            }
+            if !assistant.plan.isEmpty {
+              VStack(alignment: .leading, spacing: 6) {
+                ForEach(assistant.plan.indices, id: \.self) { i in
+                  HStack {
+                    Image(
+                      systemName: i < assistant.index
+                        ? "checkmark.circle.fill"
+                        : i == assistant.index ? "arrow.right.circle.fill" : "circle"
+                    )
+                    .foregroundStyle(i <= assistant.index ? Color.teal : Color.secondary)
+                    Text(verbatim: assistant.plan[i]).font(.callout)
+                  }
+                }
+              }
+            }
           } else {
             HStack {
               Toggle("Recheck after actions", isOn: $assistant.followUp)
@@ -68,7 +90,10 @@ struct Workspace: View {
             Image(systemName: "waveform.path.ecg").foregroundStyle(.teal)
             Text(assistant.status).textSelection(.enabled)
             Spacer()
-            Text("\(assistant.steps) / \(assistant.limit)").monospacedDigit()
+            Text(
+              assistant.localOnly
+                ? "\(assistant.steps) actions" : "\(assistant.steps) / \(assistant.limit)"
+            ).monospacedDigit()
           }.padding(12).background(.teal.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
           if let p = assistant.proposal {
             Text(p.action.capitalized).font(.headline)
@@ -87,6 +112,15 @@ struct Workspace: View {
           if let image = assistant.preview {
             Image(nsImage: image).resizable().scaledToFit().overlay {
               GeometryReader { geo in
+                if let r = assistant.highlight {
+                  let sx = geo.size.width / assistant.bounds.width
+                  let sy = geo.size.height / assistant.bounds.height
+                  RoundedRectangle(cornerRadius: 4).fill(.yellow.opacity(0.35)).overlay(
+                    RoundedRectangle(cornerRadius: 4).stroke(.orange, lineWidth: 2)
+                  )
+                  .frame(width: r.width * sx + 8, height: r.height * sy + 6).position(
+                    x: r.midX * sx, y: r.midY * sy)
+                }
                 if let p = assistant.proposal,
                   ["click", "move", "right_click", "double_click", "scroll", "drag"].contains(
                     p.action), !assistant.busy
@@ -167,6 +201,8 @@ struct Workspace: View {
             assistant.history = []
             assistant.preview = nil
             assistant.lastImage = nil
+            assistant.plan = []
+            assistant.highlight = nil
             assistant.steps = 0
             assistant.status = "Session cleared."
           }.disabled(voice.active)

@@ -60,6 +60,8 @@ struct WorkItem: Identifiable {
   @Published var goal = "" {
     didSet {
       if goal != oldValue {
+        plan = []
+        highlight = nil
         history = []
         preview = nil
         lastImage = nil
@@ -189,12 +191,29 @@ struct WorkItem: Identifiable {
     if history.count > 10 { history.removeFirst(history.count - 10) }
   }
   let controls = SessionControls()
-  @Published var localOnly = false
+  @Published var localOnly = false {
+    didSet {
+      plan = []
+      highlight = nil
+      preview = nil
+      lastImage = nil
+      steps = 0
+      history = []
+      latency = ""
+    }
+  }
+  @Published var plan = [String]()
+  @Published var highlight: CGRect?
+  @Published var navigation = false
+  @Published var index = 0
+  var searches = 0
+  var localCommand: String { plan.indices.contains(index) ? plan[index] : goal }
+  var finding: Bool { localOnly && localCommand.lowercased().hasPrefix("find ") }
   @Published var followUp = true
   @Published var autoScroll = false
   @Published var steps = 0
   @Published var limit = 8
-  var settleNS: UInt64 = 350_000_000
+  var settleNS: UInt64 = 65_000_000
   var hidden = false
   var didPost = false
   var targetPID: pid_t?
@@ -258,12 +277,39 @@ struct WorkItem: Identifiable {
       return
     }
     let pid = frontPID()
+    if captureOverride == nil && (pid == nil || pid == ProcessInfo.processInfo.processIdentifier) {
+      busy = false
+      status = "Bring the target app forward and retry."
+      return
+    }
     if previous != nil && pid != targetPID {
       busy = false
       status = "App changed. Review before sharing another screenshot."
       return
     }
-    let image = await capture()
+    var image: Data?
+    if let previous, settleNS > 0 {
+      // Require a changed frame to repeat before sending or acting on it.
+      let deadline = ContinuousClock.now.advanced(by: .milliseconds(1400))
+      var last: Data?
+      repeat {
+        try? await Task.sleep(nanoseconds: settleNS)
+        guard !Task.isCancelled, frontPID() == pid, screenAllowed(), let frame = await capture()
+        else { break }
+        if frame != previous && frame == last {
+          image = frame
+          break
+        }
+        last = frame
+      } while ContinuousClock.now < deadline
+      if image == nil && !Task.isCancelled {
+        busy = false
+        status = "No stable new screen. Check the result before continuing."
+        return
+      }
+    } else {
+      image = await capture()
+    }
     guard !Task.isCancelled else {
       busy = false
       status = "Request cancelled."
@@ -291,10 +337,36 @@ struct WorkItem: Identifiable {
     lastImage = image
     if localOnly {
       defer { busy = false }
-      let result = await Local.command(goal, image: image, size: bounds.size)
+      let started = Date()
+      defer {
+        latency = String(format: "Local · %.0f ms", Date().timeIntervalSince(started) * 1000)
+      }
+      if finding {
+        let label = String(localCommand.dropFirst(5)).trimmingCharacters(in: .whitespaces)
+        status = "Looking for “" + label + "”…"
+        let match = await Local.search(label, image: image, size: bounds.size)
+        guard !Task.isCancelled else { return }
+        switch match {
+        case .match(let rect):
+          highlight = rect
+          status = "Found “" + label + "” on screen."
+        case .missing:
+          guard searches < 5 else {
+            status = "No match after five scrolls."
+            return
+          }
+          proposal = Proposal(
+            action: "scroll", reason: "Search the next section for “" + label + "”.",
+            x: bounds.width / 2, y: bounds.height / 2, dy: -Int(min(420, bounds.height * 0.6)))
+          status = "No match here. Continue searching below?"
+        case .failed: status = "Text recognition failed. Search stopped."
+        }
+        return
+      }
+      let result = await Local.command(localCommand, image: image, size: bounds.size)
       guard !Task.isCancelled else { return }
       proposal = result
-      latency = "On this Mac"
+
       status =
         result == nil
         ? "No unique match. Check the command or use an exact visible label."

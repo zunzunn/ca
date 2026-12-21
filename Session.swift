@@ -34,7 +34,11 @@ import SwiftUI
     hud.canHide = false
     hud.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
     hud.contentView = NSHostingView(rootView: StopBar(assistant: assistant))
-    if let frame = NSScreen.screens.first?.visibleFrame {
+    let screen = NSScreen.screens.first {
+      ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+        == assistant.displayID
+    }
+    if let frame = (screen ?? NSScreen.screens.first)?.visibleFrame {
       hud.setFrameOrigin(NSPoint(x: frame.midX - 130, y: frame.maxY - 54))
     }
     hud.orderFrontRegardless()
@@ -70,7 +74,20 @@ struct StopBar: View {
 extension Assistant {
   func startRequest(approved: Bool = false) {
     guard !busy, requestTask == nil, approved == (proposal != nil) else { return }
-    if !approved { steps = 0 }
+    if !approved {
+      steps = 0
+      highlight = nil
+      index = 0
+      searches = 0
+      if localOnly {
+        guard let parsed = Local.Plan(goal) else {
+          status =
+            "Use up to 12 commands, one per line. Put Find last. Check spelling before starting."
+          return
+        }
+        plan = parsed.commands
+      }
+    }
     requestTask = Task {
       let live = captureOverride == nil
       if live { controls.begin(self) }
@@ -94,11 +111,21 @@ extension Assistant {
           await run()
           guard didPost, !Task.isCancelled else { return }
           steps += 1
-          guard !localOnly, followUp, steps < limit else {
+          if localOnly {
+            if finding {
+              searches += 1
+            } else {
+              index += 1
+              guard index < plan.count else {
+                status = "Finished " + String(plan.count) + " local command(s). Check the result."
+                return
+              }
+            }
+            status = "Checking the next screen…"
+          } else if !followUp || steps >= limit {
             if steps >= limit { status = "Step limit reached. Inspect the result." }
             return
           }
-          try? await Task.sleep(nanoseconds: settleNS)
           guard !Task.isCancelled else { return }
           await ask(previous: prior, previousAction: action)
         } else {
@@ -110,7 +137,10 @@ extension Assistant {
           proposal = nil
           return
         }
-        guard !localOnly, followUp, autoScroll, next.action == "scroll", steps < limit else {
+        if localOnly {
+          // The first preview is always reviewed. Subsequent navigation is limited to this plan.
+          guard approved, navigation, Local.isNavigation(next) else { return }
+        } else if !followUp || !autoScroll || next.action != "scroll" || steps >= limit {
           return
         }
         execute = true
@@ -121,7 +151,16 @@ extension Assistant {
     if !hidden {
       hideUI()
       hidden = true
-      try? await Task.sleep(nanoseconds: pauseNS)
+      if captureOverride != nil {
+        try? await Task.sleep(nanoseconds: pauseNS)
+      } else {
+        // ScreenCaptureKit excludes our windows. Only wait until focus has actually moved.
+        for _ in 0..<30 {
+          guard !Task.isCancelled else { return }
+          if let pid = frontPID(), pid != ProcessInfo.processInfo.processIdentifier { break }
+          try? await Task.sleep(nanoseconds: 20_000_000)
+        }
+      }
     }
   }
   func revealIfStandalone() {
