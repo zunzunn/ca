@@ -18,8 +18,15 @@ import SwiftUI
   func install(_ assistant: Assistant, voice: Voice) {
     main = assistant
     editorMic = voice
+    if panel == nil || !configured { assistant.onDevice = true }
+    configured = true
+    prepare()
+    assistant.shortcutError = registrationFailed
+  }
+  private var registrationFailed = false
+  private var configured = false
+  func prepare() {
     guard panel == nil else { return }
-    assistant.onDevice = true
     let p = NSPanel(
       contentRect: NSRect(x: 0, y: 0, width: 490, height: 100),
       styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -31,6 +38,7 @@ import SwiftUI
     p.canHide = false
     p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
     p.contentView = NSHostingView(rootView: FridayBar(friday: self, agent: agent, mic: mic))
+    p.contentView?.layoutSubtreeIfNeeded()
     panel = p
     agent.controls.voicePanel = p
     agent.onDevice = true
@@ -56,7 +64,7 @@ import SwiftUI
     let result = RegisterEventHotKey(
       UInt32(kVK_ANSI_Comma), UInt32(controlKey), EventHotKeyID(signature: 0x4652_4459, id: 1),
       GetApplicationEventTarget(), 0, &hotkey)
-    assistant.shortcutError = installed != noErr || result != noErr
+    registrationFailed = installed != noErr || result != noErr
     Task {
       do {
         try await Brain.shared.warm()
@@ -92,7 +100,7 @@ import SwiftUI
       return
     }
     guard agent.requestTask == nil else { return }
-    if let main { main.status = "Control–comma again stops Friday." }
+
     generation = UUID()
     agent.displayID = main?.displayID ?? CGMainDisplayID()
     agent.bounds = CGDisplayBounds(agent.displayID)

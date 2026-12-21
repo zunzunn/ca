@@ -544,10 +544,22 @@ struct WorkItem: Identifiable {
   var lastImage: Data?
 }
 #if !TESTING
+  @MainActor final class FridayDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+      Friday.shared.prepare()
+    }
+  }
   @main struct FridayApp: App {
+    @NSApplicationDelegateAdaptor(FridayDelegate.self) private var delegate
     @StateObject private var assistant = Assistant()
     @Environment(\.openWindow) private var openWindow
     var body: some Scene {
+      Window("Friday", id: "main") {
+        Workspace(assistant: assistant).onAppear {
+          NSApplication.shared.setActivationPolicy(.regular)
+          NSApplication.shared.activate(ignoringOtherApps: true)
+        }
+      }
       MenuBarExtra("Friday", systemImage: "waveform.circle.fill") {
         Button("Talk to Friday     ⌃ ,") { Friday.shared.toggle() }
         Button("Show Friday") {
@@ -557,12 +569,7 @@ struct WorkItem: Identifiable {
         Divider()
         Button("Quit Friday") { NSApp.terminate(nil) }
       }
-      Window("Friday", id: "main") {
-        Workspace(assistant: assistant).onAppear {
-          NSApplication.shared.setActivationPolicy(.regular)
-          NSApplication.shared.activate(ignoringOtherApps: true)
-        }
-      }
+
     }
   }
 #endif
