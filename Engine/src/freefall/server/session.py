@@ -1119,6 +1119,8 @@ class Session:
             intent = instant.match(
                 text, last_scroll=self.last_scroll, now=self.clock.now(), platform=self.platform, app=app
             )
+            if user and "open.browser" in self.capabilities and not self.target_app and not self.private_capture:
+                intent = instant.browser_request(text) or intent
             if intent is not None:
                 return self.start_instant(text, intent, mode, decider, user=user)
         self.require_key(provider or self.cfg.provider)
@@ -1362,6 +1364,8 @@ class Session:
                 if frame is None:
                     raise instant.InstantError("No screen frame yet: Friday needs Screen Recording to act.")
                 lines = instant.plan(intent, frame.width, frame.height, self.pointer_px(frame))
+                if intent.browser:
+                    b.executor.browser = intent.browser
                 if (
                     intent.kind == "open"
                     and t.id in self.user_tasks

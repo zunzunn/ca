@@ -252,7 +252,7 @@ public final class Executor {
     /// the confirmation pill.
     var injected = InjectedInput.shared
 
-    public func execute(_ cmd: Command, mapping: Mapping?, focusApp: Bool = false) -> ExecOutcome {
+    public func execute(_ cmd: Command, mapping: Mapping?, focusApp: Bool = false, browserName: String? = nil) -> ExecOutcome {
         injected.begin()
         defer { injected.end() }
         let selection = selectedAll
@@ -276,7 +276,7 @@ public final class Executor {
         if cmd.element != nil {  // only executeElement acts on table ids
             return ExecOutcome(ok: false, error: "bad_command: element commands need an element table", via: "none")
         }
-        if case .open(let name) = cmd { return open(name, focusApp: focusApp) }
+        if case .open(let name) = cmd { return open(name, focusApp: focusApp, browserName: browserName) }
         // The picture travels with the wire command; the session calls copyPicture.
         if case .copyRegion = cmd { return copyPicture(nil) }
         var planHeld = held
@@ -761,7 +761,9 @@ public final class Executor {
     /// Background opens without bringing anything forward; drive brings it
     /// forward. A session with a target app opens only that app. Drive
     /// reports only the opened app's display name for verification.
-    func open(_ name: String, focusApp: Bool = false) -> ExecOutcome {
+    var browserURL: (String) -> URL? = { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }
+
+    func open(_ name: String, focusApp: Bool = false, browserName: String? = nil) -> ExecOutcome {
         func fail(_ why: String) -> ExecOutcome { ExecOutcome(ok: false, error: why, via: "none") }
         // execute() refuses this first in Guide; kept here too so no path opens an app.
         if mode == .guide { return fail(Self.guideRefusal) }
@@ -769,7 +771,12 @@ public final class Executor {
         do {
             if let url = try OpenTarget.linkURL(name) {
                 var browser: URL?
-                if targetApp != nil {
+                if let browserName {
+                    let ids = ["safari": "com.apple.Safari", "chrome": "com.google.Chrome", "firefox": "org.mozilla.firefox"]
+                    guard targetApp == nil, url.scheme?.lowercased() == "https" else { return fail("off_target_app") }
+                    guard let id = ids[browserName], let app = browserURL(id) else { return fail("open_not_found") }
+                    browser = app
+                } else if targetApp != nil {
                     guard url.scheme?.lowercased() != "mailto", let app = targetBrowser() else {
                         return fail("off_target_app")
                     }
@@ -800,7 +807,7 @@ public final class Executor {
             return ExecOutcome(ok: true, via: "dry-run", postedAt: clock.now(), observed: ["open": kind])
         }
         let t = clock.now()
-        let switchApp = mode == .background && focusApp && kind == "app"
+        let switchApp = mode == .background && focusApp && (kind == "app" || (kind == "url" && browserName != nil))
         if let err = performOpen(target, mode == .drive || switchApp) {
             // Launch Services can miss its deadline even after Chrome starts.
             // In Background the exact running bundle satisfies an app request.

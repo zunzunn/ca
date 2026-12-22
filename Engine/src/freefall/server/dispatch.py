@@ -265,6 +265,7 @@ class WireSink(Executor):
         # Set when a scripted planner drives this sink: its lines never leave dry-run.
         self.scripted = scripted
         self.focus_app = False
+        self.browser = ""
         self.clipboard_said = False
         # The brain's stop check (SessionBrain sets it): asked again after the
         # last await before a line is posted.
@@ -300,6 +301,8 @@ class WireSink(Executor):
             frame_seq=frame.seq,
             mode=s.mode,
         )
+        if self.browser and cmd.verb == "open":
+            item["browser"] = self.browser
         if self.focus_app and cmd.verb == "open":
             item["focus_app"] = True
         if point := target(cmd, frame):

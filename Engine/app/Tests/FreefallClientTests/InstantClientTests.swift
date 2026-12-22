@@ -317,3 +317,22 @@ import Testing
         #expect(UserInputTap.observe(.keyDown, key, time: 1)?.x == nil)
     }
 }
+
+extension InstantClientTests {
+    @Test func namedBrowserOpensTheURLDirectly() throws {
+        let opens = Opens()
+        let e = executor(.background, opens: opens)
+        let safari = URL(fileURLWithPath: "/Applications/Safari.app")
+        e.browserURL = { $0 == "com.apple.Safari" ? safari : nil }
+        let url = try #require(URL(string: "https://www.youtube.com"))
+        let command = Command.open(target: url.absoluteString)
+        let out = e.execute(command, mapping: nil, focusApp: true, browserName: "safari")
+        #expect(out.ok && opens.calls.count == 1)
+        #expect(opens.calls.first?.0 == .link(url: url, browser: safari))
+        #expect(opens.calls.first?.1 == true)
+        #expect(!e.execute(command, mapping: nil, focusApp: true, browserName: "unknown").ok)
+        let restricted = executor(.background, target: "Notes", opens: opens)
+        #expect(!restricted.execute(command, mapping: nil, focusApp: true, browserName: "safari").ok)
+        #expect(opens.calls.count == 1)
+    }
+}

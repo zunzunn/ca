@@ -626,3 +626,25 @@ def test_direct_background_app_switch(monkeypatch):
                 await asyncio.wait_for(s.job, 1)
 
     asyncio.run(run())
+
+
+def test_browser_navigation_skips_planner(monkeypatch):
+    as_brain_host(monkeypatch, "macos")
+
+    async def run():
+        async with client("background") as (ws, s):
+            s.capabilities.add("open.browser")
+            await send(ws, "input.text.append", text="Can you open Safari and open YouTube in a new tab")
+            c = (await until(ws, "computer.commands"))["cmds"][0]
+            assert c["line"] == 'open "https://www.youtube.com"'
+            assert c["browser"] == "safari" and c["focus_app"]
+            await ack(ws, c)
+            await asyncio.wait_for(s.job, 1)
+
+    asyncio.run(run())
+
+
+def test_browser_request_only_matches_whole_navigation():
+    assert instant.browser_request("Open example.org in Chrome").browser == "chrome"
+    for text in ["open Safari and open YouTube and play music", "open Mail in Safari", "open file:///tmp in Firefox"]:
+        assert instant.browser_request(text) is None

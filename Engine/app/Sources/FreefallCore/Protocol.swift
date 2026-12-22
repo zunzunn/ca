@@ -548,6 +548,7 @@ public struct WireCommand: Codable, Equatable, Sendable {
     /// The line took the brain's fast safety path: act through AX only, and
     /// refuse with `ax_focus_failed` rather than click or type at the
     /// element's centre when AX focus fails.
+    public var browser: String?
     public var focus_app: Bool?
     public var ax_only: Bool?
     public init(cmdID: String, line: String, frameSeq: UInt32? = nil, mode: String? = nil, element: ElementRef? = nil,

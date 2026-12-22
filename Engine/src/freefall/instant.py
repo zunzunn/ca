@@ -175,7 +175,35 @@ class Intent:
     button: str = "left"
     count: int = 1
     scale: float = 1.0  # repeat: 1 = again, 0.5 = a little more
+    browser: str = ""
     pages: float = 0.0  # scroll: signed pages (down > 0); plan() turns it into pixels of the frame
+
+
+_BROWSERS = {"safari": "safari", "google chrome": "chrome", "chrome": "chrome", "firefox": "firefox"}
+_SITES = {"youtube": "www.youtube.com", "google": "www.google.com", "github": "github.com", "gmail": "mail.google.com"}
+_BROWSER = r"(?:safari|google chrome|chrome|firefox)"
+
+
+def browser_request(text: str) -> Intent | None:
+    """Only a complete, direct navigation request. Never swallow follow-up work."""
+    if not isinstance(text, str) or len(text) > 300 or not text.isprintable():
+        return None
+    s = _POLITE.sub("", text.strip()).lower().rstrip(" .!?")
+    s = _PLEASE_SUFFIX.sub("", s).rstrip(", ")
+    site = r"([a-z0-9.-]+)"
+    tab = r"(?: in (?:a )?new tab)?"
+    m = re.fullmatch(rf"open ({_BROWSER})(?: and|,)? (?:then )?(?:open|go to|visit) {site}{tab}", s)
+    if m:
+        browser, name = m.groups()
+    else:
+        m = re.fullmatch(rf"(?:open|go to|visit) {site}{tab} (?:in|on|using) ({_BROWSER}){tab}", s)
+        if not m:
+            return None
+        name, browser = m.groups()
+    link = instant_link(_SITES.get(name, name))
+    if not link or not link.startswith("https://") or link_error(link):
+        return None
+    return Intent("open", text=link, browser=_BROWSERS[browser])
 
 
 def _quoted(s: str) -> str | None:

@@ -418,6 +418,7 @@
                    "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "display": {"$ref": "#/$defs/DisplayId"}}},
         "element": {"type": "object", "required": ["table", "n"], "additionalProperties": false,
                     "properties": {"table": {"type": "string"}, "n": {"type": "integer", "minimum": 1}}},
+        "browser": {"enum": ["safari", "chrome", "firefox"], "description": "open.browser capability. Explicit browser for a user-requested HTTPS link."},
         "focus_app": {"type": "boolean", "description": "macOS Background only. Bring the app named by a direct user open request forward. Ignored for links, folders and other actions."},
         "ax_only": {"description": "Only with an element line that took the safety gate's fast path: act through AX only. If the element refuses AX focus, refuse the line with `ax_focus_failed` instead of clicking or typing at its centre; the brain checks it the normal way and sends it again without this flag.",
                     "type": "boolean"},
