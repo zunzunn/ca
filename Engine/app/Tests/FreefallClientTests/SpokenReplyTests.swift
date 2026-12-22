@@ -11,17 +11,31 @@ import Testing
     static let reply = "I typed hello"
 
     /// Renders `u` and returns (frames, sample rate, peak 0...1).
-    static func render(_ u: AVSpeechUtterance, to path: String?) async -> (frames: Int, rate: Double, peak: Float) {
+    @MainActor static func render(_ u: AVSpeechUtterance, to path: String?) async -> (frames: Int, rate: Double, peak: Float) {
         let synth = AVSpeechSynthesizer()
+        defer { withExtendedLifetime(synth) {} }
         var frames = 0, rate = 0.0
         var peak: Float = 0
         var file: AVAudioFile?
         await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            // AVSpeechSynthesizer may never emit its terminal buffer on a Mac
+            // with an unavailable system voice. Report the failure and finish.
+            let lock = NSLock()
             var finished = false
-            synth.write(u) { buffer in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                lock.lock()
+                defer { lock.unlock() }
                 guard !finished else { return }
-                guard let pcm = buffer as? AVAudioPCMBuffer, pcm.frameLength > 0 else {
-                    finished = true  // an empty buffer marks the end
+                finished = true
+                Issue.record("macOS speech rendering timed out")
+                done.resume()
+            }
+            synth.write(u) { buffer in
+                lock.lock()
+                defer { lock.unlock() }
+                guard !finished else { return }
+                guard let pcm = buffer as? AVAudioPCMBuffer, pcm.frameLength > 1 else {
+                    finished = true  // macOS may send one silent frame at the end
                     done.resume()
                     return
                 }
@@ -44,7 +58,7 @@ import Testing
         return (frames, rate, peak)
     }
 
-    @Test func onDeviceVoiceRendersTheReply() async throws {
+    @MainActor @Test func onDeviceVoiceRendersTheReply() async throws {
         let speech = SystemSpeech()
         #expect(speech.utterance("   ") == nil)  // a blank line is never spoken
         let u = try #require(speech.utterance("  \(Self.reply)\n"))
