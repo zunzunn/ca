@@ -1,14 +1,36 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-app=Friday.app
-mkdir -p "$app/Contents/MacOS" .build
-swiftc -target "$(uname -m)-apple-macosx14.0" -parse-as-library -O Assistant.swift Brain.swift Local.swift Session.swift NIM.swift Voice.swift Workspace.swift Friday.swift -o .build/Friday
-mkdir -p .build/Friday.iconset "$app/Contents/Resources"
-swift Icon.swift .build/Friday.iconset
-iconutil -c icns .build/Friday.iconset -o "$app/Contents/Resources/Friday.icns"
-cp Info.plist "$app/Contents/"
-cp .build/Friday Friday
-cp Friday "$app/Contents/MacOS/"
-codesign --force --sign - "$app"
-codesign --verify --strict "$app"
+root="$PWD/Engine"
+if [ ! -x "$root/.venv/bin/freefall" ]; then
+  (cd "$root"; uv venv --python 3.13 .venv && uv pip install -e '.[local-stt]')
+fi
+mkdir -p .build/Plane.iconset
+swift PlaneIcon.swift .build/Plane.iconset
+iconutil -c icns .build/Plane.iconset -o Engine/app/Resources/AppIcon.icns
+(cd Engine && FREEFALL_SIGNING=stable app/scripts/bundle.sh)
+python3 - "$root" <<'PY'
+import sys,json
+from pathlib import Path
+root=Path(sys.argv[1])
+profile=Path.home()/'Library/Application Support/Friday'
+profile.mkdir(parents=True,exist_ok=True)
+(profile/'brain.json').write_text(json.dumps(dict(root=str(root),python=str(root/'.venv/bin/python'))))
+PY
+install_bundle() {
+  dest="$1"
+  stage=$(mktemp -d "$(dirname "$dest")/.friday.XXXXXX")
+  ditto Engine/app/build/Friday.app "$stage/Friday.app"
+  codesign --verify --strict "$stage/Friday.app"
+  if [ -d "$dest" ]; then
+    mkdir -p .build
+    mv "$dest" ".build/Friday-$(basename "$(dirname "$dest")")-$(date +%s)-$$.app"
+  fi
+  mv "$stage/Friday.app" "$dest"
+  rmdir "$stage"
+}
+install_bundle "$PWD/Friday.app"
+if [ "${1:-}" = --install ]; then
+  mkdir -p "$HOME/Applications"
+  install_bundle "$HOME/Applications/Friday.app"
+fi

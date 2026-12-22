@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-app=Friday.app
+app=.build/Friday-classic.app
 mkdir -p "$app/Contents/MacOS" .build
 swiftc -target "$(uname -m)-apple-macosx14.0" -parse-as-library -O Assistant.swift Brain.swift Local.swift Session.swift NIM.swift Voice.swift Workspace.swift Friday.swift -o .build/Friday
 mkdir -p .build/Friday.iconset "$app/Contents/Resources"
