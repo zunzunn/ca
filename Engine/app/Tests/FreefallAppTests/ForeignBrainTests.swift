@@ -11,10 +11,10 @@ import Testing
 @Test func aListenerTheAppDidNotStartGetsNoSession() {
     let state = onboardingState()
     state.autoStartBrain = true
-    state.brainURL = "ws://127.0.0.1:8765/v1/session"
+    state.brainURL = "ws://127.0.0.1:8865/v1/session"
     state.ensureBrain = { _, done in done(.alreadyRunning) }
     state.connect()
-    let why = BrainLaunch.foreignListenerNote(url: "ws://127.0.0.1:8765/v1/session")
+    let why = BrainLaunch.foreignListenerNote(url: "ws://127.0.0.1:8865/v1/session")
     #expect(state.session == nil)
     #expect(state.status == .unreachable(why))
     #expect(state.brainNote == why)

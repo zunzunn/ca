@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The Drop: a circle (r 9, centre 16,16 in a 28 pt box) with a tangent point
+/// The plane: a circle (r 9, centre 16,16 in a 28 pt box) with a tangent point
 /// at (3, 3), which is the hotspot.
 public struct DropShape: Shape {
     public init() {}
@@ -95,18 +95,11 @@ public struct BuddyView: View {
                     .opacity(0.5 * (1 - b / 0.6))
                     .position(x: 16, y: 16)
             }
-            // Two stacked fills so state colour crossfades instead of interpolating gradients.
-            DropShape().fill(Theme.Gradient.body(for: .idle)).opacity(state.usesCanopy ? 1 : 0)
-            DropShape().fill(Theme.Gradient.body(for: state)).opacity(state.usesCanopy ? 0 : 1)
-            if state == .thinking {
-                ShimmerBand(time: time).frame(width: 28, height: 28).clipped().mask(DropShape())
+            Plane(pointer: true).frame(width: 28, height: 28)
+            if state == .waiting || state == .paused || state == .error || state == .done {
+                Circle().fill(state == .done ? Theme.Palette.landed : state == .error ? Theme.Palette.cutaway : Theme.Palette.holdDeep)
+                    .frame(width: 13, height: 13).position(x: 16, y: 16)
             }
-            Ellipse().fill(.white.opacity(0.35)).frame(width: 9, height: 6)
-                .rotationEffect(.degrees(-45)).position(x: 12.5, y: 12.5)
-            if Theme.Accessibility.increaseContrast {
-                DropShape().stroke(Theme.Palette.ink.opacity(0.6), lineWidth: 2.6)
-            }
-            DropShape().stroke(.white.opacity(0.95), lineWidth: 1.6)
             BuddyGlyph(state: state)
         }
         .frame(width: 28, height: 28)
@@ -173,7 +166,7 @@ public struct LabelPill: View {
         .floatingSurface(Capsule(), material: .ultraThinMaterial)
         .fixedSize()
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Freefall, \(text)")
+        .accessibilityLabel("Friday, \(text)")
     }
 
     @ViewBuilder var labelText: some View {
@@ -241,7 +234,7 @@ public struct ConfirmPill: View {
         .floatingSurface(Capsule(), material: .ultraThinMaterial)
         .fixedSize()
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Freefall wants to \(summary.lowercased()) in \(secs) seconds")
+        .accessibilityLabel("Friday wants to \(summary.lowercased()) in \(secs) seconds")
         .accessibilityAction(named: "Cancel", onCancel)
         .accessibilityAction(named: "Do it now") { onApprove(.accessibility) }
     }

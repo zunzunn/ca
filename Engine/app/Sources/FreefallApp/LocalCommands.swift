@@ -23,7 +23,7 @@ struct LocalCommands {
     }
 
     static func command(_ text: String) -> String? {
-        guard let prefix = text.range(of: #"^\s*free\s*fall[\s,.:!?-]+"#, options: [.regularExpression, .caseInsensitive]) else { return nil }
+        guard let prefix = text.range(of: #"^\s*fri\s*day[\s,.:!?-]+"#, options: [.regularExpression, .caseInsensitive]) else { return nil }
         let rest = text[prefix.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
         return rest.isEmpty ? nil : rest
     }

@@ -195,11 +195,12 @@ struct OnboardingView: View {
         }
     }
 
-    /// "Freefall" and the three steps, as pills. The step in progress is
+    /// "Friday" and the three steps, as pills. The step in progress is
     /// filled; finished ones carry a check (never colour alone).
     var topBar: some View {
         HStack(spacing: 12) {
-            Text("Freefall").font(.system(.title3, weight: .bold)).foregroundStyle(OB.ink)
+            FlyingPlane().frame(width: 35, height: 35)
+            Text("Friday").font(.system(.title3, weight: .bold)).foregroundStyle(OB.ink)
                 .accessibilityHidden(true)
             Spacer()
             HStack(spacing: 2) {
@@ -237,6 +238,19 @@ struct OnboardingView: View {
 
     var header: some View {
         VStack(alignment: .leading, spacing: 6) {
+            if flow.step == .agent {
+                ZStack(alignment: .trailing) {
+                    Canvas { c, size in
+                        var route = Path()
+                        route.move(to: CGPoint(x: 0, y: 47))
+                        route.addCurve(to: CGPoint(x: 348,y: 40), control1: CGPoint(x: 125,y: -15), control2: CGPoint(x: 245,y: 88))
+                        route.addCurve(to: CGPoint(x: 308,y: 33), control1: CGPoint(x: 409,y: 0), control2: CGPoint(x: 319,y: -1))
+                        route.addCurve(to: CGPoint(x: size.width - 79,y: 34), control1: CGPoint(x: 293,y: 88), control2: CGPoint(x: 491,y: 39))
+                        c.stroke(route, with: .color(OB.accentText.opacity(0.55)), style: StrokeStyle(lineWidth: 1.7, lineCap: .round, dash: [4,6]))
+                    }
+                    FlyingPlane().frame(width: 77, height: 77).padding(.trailing, 9)
+                }.frame(height: 79).accessibilityHidden(true)
+            }
             Text(copy.title)
                 .font(.system(size: titleSize, weight: .bold)).tracking(-0.5)
                 .foregroundStyle(OB.ink)
@@ -296,13 +310,13 @@ struct OnboardingView: View {
 
     var copy: Copy {
         switch flow.step {
-        case .agent: return Copy(title: "Pick your agent", subtitle: "It plans every step. Use an account already on this Mac, or set one up.")
+        case .agent: return Copy(title: "Meet Friday", subtitle: "Choose a model to plan your tasks. After setup, press Control + comma to talk.")
         case .share: return Copy(title: "What is sent, and to whom", subtitle: "Nothing leaves your Mac until you agree.")
         case .permissions:
             return grantedCount == 3
-                ? Copy(title: "All allowed", subtitle: "Freefall can see, hear and act. Nothing more to do here.")
-                : Copy(title: "Let Freefall see, hear and act", subtitle: "Allowed ones fold away. Each button opens the right page in System Settings.")
-        case .voice: return Copy(title: "Talk to it", subtitle: "Pick a speech model to keep your voice on this Mac. Answers appear written on screen.")
+                ? Copy(title: "All allowed", subtitle: "Friday can see, hear and act. Nothing more to do here.")
+                : Copy(title: "Let Friday see, hear and act", subtitle: "Allowed ones fold away. Each button opens the right page in System Settings.")
+        case .voice: return Copy(title: "Talk to Friday", subtitle: "Press Control + comma to speak after setup. Choose a speech model below for push-to-talk.")
         case .practice: return Copy(title: "Try it safely", subtitle: "Optional. A practice app, right here; nothing on your Mac is touched.")
         }
     }
@@ -393,7 +407,7 @@ struct OnboardingView: View {
         PermissionInfo(icon: "rectangle.dashed.badge.record", name: "Screen Recording",
                        why: "See your screen, so it knows where to click.", pane: "Privacy_ScreenCapture"),
         PermissionInfo(icon: "mic.fill", name: "Microphone",
-                       why: "Hear you while you hold the talk keys.", pane: "Privacy_Microphone"),
+                       why: "Listen when you start a voice request or turn on Live.", pane: "Privacy_Microphone"),
     ]
 
     @ViewBuilder var permissionsStep: some View {
@@ -461,7 +475,7 @@ struct OnboardingView: View {
             .buttonStyle(current ? AnyButtonStyle(OBPrimaryButton()) : AnyButtonStyle(OBSecondaryButton()))
             .disabled(isMic && mic.requesting)
             .obControl(button == "Allow" ? "Allow \(p.name)" : "Open System Settings for \(p.name)",
-                       hint: button == "Allow" ? "macOS asks you once" : "Opens Privacy & Security > \(p.name). Turn on Freefall there.")
+                       hint: button == "Allow" ? "macOS asks you once" : "Opens Privacy & Security > \(p.name). Turn on Friday there.")
         }
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 14).fill(current ? OB.cardOn : OB.card))
@@ -470,7 +484,7 @@ struct OnboardingView: View {
 
     var micNote: String? {
         switch mic.status {
-        case .denied: return "Turn on Freefall in Privacy & Security > Microphone."
+        case .denied: return "Turn on Friday in Privacy & Security > Microphone."
         case .restricted: return "Your Mac restricts microphone access."
         default: return nil
         }
@@ -487,7 +501,7 @@ struct OnboardingView: View {
                 .buttonStyle(OBSecondaryButton())
                 .disabled(guide.running)
                 .obControl(guide == .idle ? "Show me" : "Run again",
-                           hint: "Freefall searches a practice directory in the picture above. Nothing on your Mac is touched.")
+                           hint: "Friday searches a practice directory in the picture above. Nothing on your Mac is touched.")
                 Text(guide.caption).font(.system(.body, weight: .medium)).foregroundStyle(OB.ink2)
                     .obLabel("Practice: \(guide.caption)")
             }
@@ -498,7 +512,7 @@ struct OnboardingView: View {
                 .buttonStyle(OBTextButton(accent: true))
                 .disabled(!flow.maySend(facts) || state.demo == .running)
                 .obControl(hasKey ? "Try a dry run on your own screen" : "Try \(AppState.instantDemoText) on your screen",
-                           hint: "Dry run: Freefall looks and plans on your real screen, and clicks nothing. Uses the model you picked.")
+                           hint: "Dry run: Friday looks and plans on your real screen, and clicks nothing. Uses the model you picked.")
                 if let line = demoLine { Text(line).font(.callout).foregroundStyle(OB.ink2).lineLimit(2) }
             }
             HStack(spacing: 12) {
@@ -517,12 +531,12 @@ struct OnboardingView: View {
                             : "Asking first is off. Turn it on in Settings > Safety.")
             }
             VStack(spacing: 10) {
-                OBSwitch(title: "Open Freefall at login", detail: launchNote,
+                OBSwitch(title: "Open Friday at login", detail: launchNote,
                          isOn: Binding(get: { launchAtLogin }, set: { on in
                              state.loginItem.set(on)
                              launchAtLogin = state.loginItem.isOn
                              launchNote = state.loginItem.note
-                         }), hint: "Starts Freefall when you log in")
+                         }), hint: "Starts Friday when you log in")
                 OBSwitch(title: "Remember my recent tasks", detail: "Kept on this Mac. A short summary goes with each request.",
                          isOn: $state.companion.memoryEnabled, hint: "Memory of your recent tasks and stated preferences")
             }
@@ -547,11 +561,11 @@ struct OnboardingView: View {
     /// Only a shortcut that works on this Mac is offered; a clash is said plainly.
     var openLine: some View {
         let open = state.workingOpenShortcut
-        let fallback = "Open Freefall any time from its menu-bar icon, or open the app again from Finder."
+        let fallback = "Open Friday any time from its menu-bar icon, or open the app again from Finder."
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
                 if let open { OBKeycap(text: open.display) }
-                Text(open == nil ? fallback : "opens Freefall from any app, even when its menu-bar icon is hidden.")
+                Text(open == nil ? fallback : "opens Friday from any app, even when its menu-bar icon is hidden.")
                     .font(.system(.body, weight: .semibold)).foregroundStyle(OB.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -562,7 +576,7 @@ struct OnboardingView: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .obLabel((open.map { "Press \($0.words) to open Freefall from any app, even when its menu-bar icon is hidden." }
+        .obLabel((open.map { "Press \($0.words) to open Friday from any app, even when its menu-bar icon is hidden." }
                   ?? fallback) + (state.openShortcutNote.map { " " + $0 } ?? ""))
     }
 

@@ -4,8 +4,8 @@ import SwiftUI
 /// Transparent panel covering one screen at screen-saver level. Click-through
 /// everywhere except over a pill (stop, cancel, now): `OverlayController`
 /// turns mouse events on only while the pointer is over one. Never activates
-/// Freefall. `sharingType = .none` keeps it out of ScreenCaptureKit unless the
-/// user lets the model see Freefall.
+/// Friday. `sharingType = .none` keeps it out of ScreenCaptureKit unless the
+/// user lets the model see Friday.
 final class OverlayPanel: NSPanel {
     let displayID: CGDirectDisplayID
 
@@ -31,7 +31,7 @@ final class OverlayPanel: NSPanel {
     override var canBecomeKey: Bool { true }  // Esc on the confirmation pill
     override var canBecomeMain: Bool { false }
 
-    /// Input Freefall posted itself never reaches the pill: the agent cannot
+    /// Input Friday posted itself never reaches the pill: the agent cannot
     /// answer its own question.
     override func sendEvent(_ event: NSEvent) {
         if Self.dropsInjected(event.type, event.cgEvent) { return }
@@ -63,6 +63,11 @@ struct OverlayRootView: View {
     let origin: CGPoint
     let size: CGSize
 
+    private var showCompanion: Bool {
+        model.state != .idle || model.flight != nil || model.holdUntil != nil ||
+            model.confirm != nil || model.bubble != nil || model.ripple != nil || !model.ink.isEmpty
+    }
+
     func local(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x - origin.x, y: p.y - origin.y) }
 
     var body: some View {
@@ -92,7 +97,7 @@ struct OverlayRootView: View {
                     .position(local(r.point))
                     .allowsHitTesting(false)
             }
-            if model.visible && onThisScreen {
+            if model.visible && onThisScreen && showCompanion {
                 BuddyView(state: model.state, micLevel: model.micLevel, time: pose.time, breath: pose.breath,
                           burst: model.burstStart.map { pose.time - $0 })
                     .scaleEffect(pose.scale, anchor: UnitPoint(x: 16 / 28, y: 16 / 28))
@@ -255,13 +260,13 @@ public final class OverlayController {
         drawing.hide()
     }
 
-    /// Let the model see Freefall: include the overlay in screen capture.
+    /// Let the model see Friday: include the overlay in screen capture.
     public func setVisibleToCapture(_ on: Bool) {
         visibleToCapture = on
         panels.forEach { $0.sharingType = on ? .readOnly : .none }
     }
 
-    /// True when the user lets the model see Freefall: then anything on the
+    /// True when the user lets the model see Friday: then anything on the
     /// pill can reach the model through a frame.
     public private(set) var visibleToCapture = false
 

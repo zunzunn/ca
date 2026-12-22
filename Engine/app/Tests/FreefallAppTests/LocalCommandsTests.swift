@@ -4,9 +4,9 @@ import Testing
 
 @Suite struct LocalCommandsTests {
     @Test func wakeWord() {
-        #expect(LocalCommands.command("Freefall, open Safari") == "open Safari")
-        #expect(LocalCommands.command("FREE FALL open Safari") == "open Safari")
-        for ignored in ["Freefall", "Free fall!", "open Safari", "Try Freefall, open Safari", "Freefalling down"] {
+        #expect(LocalCommands.command("Friday, open Safari") == "open Safari")
+        #expect(LocalCommands.command("FRI DAY open Safari") == "open Safari")
+        for ignored in ["Friday", "Fri day!", "open Safari", "Try Friday, open Safari", "Fridays off"] {
             #expect(LocalCommands.command(ignored) == nil)
         }
     }

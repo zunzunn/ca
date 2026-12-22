@@ -10,7 +10,7 @@ private let paper = Color(nsColor: NSColor(hex: 0xFFFFFF))
 private let paperInk = Color(nsColor: NSColor(hex: 0x15171C))
 private let paperInk2 = Color(nsColor: NSColor(hex: 0x50555F))
 private let paperLine = Color(nsColor: NSColor(hex: 0xD5D8DE))
-private let orange = Color(nsColor: NSColor(hex: 0xC93C12))
+private let orange = Color(nsColor: NSColor(hex: 0x5840C9))
 
 /// White chip on the sky, with an optional selected ring and check.
 private struct SkyChip: View {
@@ -131,7 +131,7 @@ struct PermissionsArt: View {
     }
 }
 
-/// The practice directory with the Drop doing the search (first try).
+/// The practice directory with the plane doing the search (first try).
 struct PracticeStage: View {
     let phase: GuidePhase
 
@@ -139,7 +139,7 @@ struct PracticeStage: View {
     // (header 14 + 17, gap 10, field 28 high).
     static let card = CGRect(x: 150, y: 22, width: 380, height: 126)
     static let field = CGPoint(x: 150 + 16 + 150, y: 22 + 14 + 17 + 10 + 14)
-    /// Near the button's right edge, so the Drop does not hide its label.
+    /// Near the button's right edge, so the plane does not hide its label.
     static let search = CGPoint(x: 150 + 16 + 230 + 8 + 66, y: 22 + 14 + 17 + 10 + 20)
     static let rest = CGPoint(x: 610, y: 116)
 
@@ -212,7 +212,7 @@ struct PracticeStage: View {
                     .fixedSize()
                     .offset(x: 470, y: 64)
             }
-            // The Drop's tip sits on the target.
+            // The plane's tip sits on the target.
             BuddyView(state: buddy).scaleEffect(1.4)
                 .frame(width: 28, height: 28)
                 .offset(x: target.x - 4, y: target.y - 4)

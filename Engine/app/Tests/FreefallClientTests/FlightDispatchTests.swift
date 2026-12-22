@@ -56,7 +56,7 @@ import Testing
         #expect(done.count == 1 && s.executor.postedCount == 0)
     }
 
-    /// `computer.safety.started` with a target flies the Drop there while the
+    /// `computer.safety.started` with a target flies the plane there while the
     /// gate decides, and posts nothing; without a target, or after Stop, it stays put.
     @MainActor @Test func gateStartFliesToTheTargetAndPostsNothing() async throws {
         func started(_ data: [String: JSONValue]) -> Envelope {
@@ -124,7 +124,7 @@ import Testing
         #expect(s.executor.postedCount == 0 && s.queue.isEmpty)
     }
 
-    /// Every way the previewed line ends without running takes the Drop back
+    /// Every way the previewed line ends without running takes the plane back
     /// from the target, with no ripple, and posts nothing.
     @MainActor @Test func aPreviewThatWillNotRunGoesBack() async throws {
         let cases: [(String, (ClientSession, BuddyModel) -> Void)] = [
@@ -190,7 +190,7 @@ import Testing
         s.pump()
         await waitUntil { !done.isEmpty }
         let first = try #require(done.first)
-        // The executor's answer comes back while the Drop is still on its way.
+        // The executor's answer comes back while the plane is still on its way.
         #expect(first.out.error == "no_target_app")
         #expect(first.flying || Theme.Motion.reduce)
         #expect(s.executor.postedCount == 0)

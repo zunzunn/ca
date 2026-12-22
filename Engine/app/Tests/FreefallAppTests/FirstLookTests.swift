@@ -4,7 +4,7 @@ import Testing
 @testable import FreefallClient
 @testable import FreefallCore
 
-/// X, 16 Dec: OpenDive "works out of the box". Freefall asked for an agent, a
+/// X, 16 Dec: OpenDive "works out of the box". Friday asked for an agent, a
 /// consent, three permissions and a voice model before a new user saw it do
 /// anything. The agent page now offers "scroll down" as a dry run first: an
 /// instant command (no model call) on a brain the app starts with the Demo
@@ -16,20 +16,20 @@ private func firstRunState() -> (AppState, () -> [String]) {
     let s = onboardingState()
     s.consent = Disclosure.Consent()  // a first run: nothing accepted yet
     s.autoStartBrain = true
-    s.brainURL = "ws://127.0.0.1:8765/v1/session"
+    s.brainURL = "ws://127.0.0.1:8865/v1/session"
     var specs: [String] = []
     s.ensureBrain = { [unowned s] _, _ in specs.append(s.brainProviderSpec) }  // never answers: no real brain
     return (s, { specs })
 }
 
 @Test func firstLookIsOfferedOnlyWhenTheAppStartsItsOwnLocalBrainAndNothingIsOpen() {
-    #expect(OnboardingFlow.firstLookAllowed(autoStartBrain: true, brainURL: "ws://127.0.0.1:8765/v1/session", sessionOpen: false))
+    #expect(OnboardingFlow.firstLookAllowed(autoStartBrain: true, brainURL: "ws://127.0.0.1:8865/v1/session", sessionOpen: false))
     #expect(OnboardingFlow.firstLookAllowed(autoStartBrain: true, brainURL: "ws://localhost:8765/v1/session", sessionOpen: false))
-    #expect(!OnboardingFlow.firstLookAllowed(autoStartBrain: false, brainURL: "ws://127.0.0.1:8765/v1/session", sessionOpen: false),
+    #expect(!OnboardingFlow.firstLookAllowed(autoStartBrain: false, brainURL: "ws://127.0.0.1:8865/v1/session", sessionOpen: false),
             "a brain the user runs could have any model")
     #expect(!OnboardingFlow.firstLookAllowed(autoStartBrain: true, brainURL: "wss://brain.example.com/v1/session", sessionOpen: false),
             "never a remote brain")
-    #expect(!OnboardingFlow.firstLookAllowed(autoStartBrain: true, brainURL: "ws://127.0.0.1:8765/v1/session", sessionOpen: true))
+    #expect(!OnboardingFlow.firstLookAllowed(autoStartBrain: true, brainURL: "ws://127.0.0.1:8865/v1/session", sessionOpen: true))
     #expect(OnboardingFlow.firstLookProvider == "Demo")
     #expect(BrainLaunch.provider(named: OnboardingFlow.firstLookProvider).keyAccount == nil)
 }
@@ -103,7 +103,7 @@ private func firstRunState() -> (AppState, () -> [String]) {
     let s = onboardingState()
     s.consent = Disclosure.Consent()
     s.autoStartBrain = true
-    s.brainURL = "ws://127.0.0.1:8765/v1/session"
+    s.brainURL = "ws://127.0.0.1:8865/v1/session"
     s.ensureBrain = { _, done in done(.failed(BrainLaunch.notInstalledMessage)) }
     s.runFirstLook()
     #expect(s.firstLookState == .failed(BrainLaunch.notInstalledMessage))

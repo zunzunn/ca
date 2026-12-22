@@ -174,7 +174,7 @@ final class AppState: ObservableObject {
     var pickingFirstModel = false
     @Published var driveConsent: Bool { didSet { defaults.set(driveConsent, forKey: "driveConsent"); if !driveConsent && mode == .drive { mode = .background } } }
     /// Ask before sending, deleting, paying or entering credentials (default
-    /// on). Off: Freefall asks only before quitting an app or closing a window
+    /// on). Off: Friday asks only before quitting an app or closing a window
     /// or tab. Sent to the brain in session.create.
     @Published var confirmRisky: Bool { didSet { defaults.set(confirmRisky, forKey: "confirmRisky"); captureChanged(oldValue != confirmRisky) } }
     @Published var countdown: Int {
@@ -213,7 +213,7 @@ final class AppState: ObservableObject {
     /// mode, only `privateApp`'s windows.
     @Published var captureMode: CaptureMode { didSet { defaults.set(captureMode.rawValue, forKey: "captureMode"); captureChanged(oldValue != captureMode) } }
     @Published var privateApp: String { didSet { defaults.set(privateApp, forKey: "privateApp"); captureChanged(oldValue != privateApp && captureMode == .app) } }
-    /// The companies the user accepted in the disclosure (what Freefall
+    /// The companies the user accepted in the disclosure (what Friday
     /// sends, and to whom). Stored as a set, so turning Live on or switching
     /// the model to a company not in it asks again before any frame or audio
     /// goes there.
@@ -236,7 +236,7 @@ final class AppState: ObservableObject {
     @Published var autoStartBrain: Bool { didSet { defaults.set(autoStartBrain, forKey: "autoStartBrain") } }
     /// Settings > Startup: check GitHub for a signed newer release once a day.
     /// Off by default: until it is on, or the user clicks "Check for Updates...",
-    /// Freefall makes no update request. It only tells; it never downloads by itself.
+    /// Friday makes no update request. It only tells; it never downloads by itself.
     @Published var updateDaily: Bool { didSet { defaults.set(updateDaily, forKey: "updateDailyCheck") } }
     /// Set by the update controller: one line in the popover when the daily check found a release.
     @Published var updateNote: String?
@@ -279,7 +279,7 @@ final class AppState: ObservableObject {
     /// "Play a test reply" (onboarding and Settings > Voice): one fixed line in
     /// the picked voice. No microphone, no brain. The cloud voice sends only
     /// this line to OpenAI, and only with its key saved; otherwise it plays on this Mac.
-    static let testReplyText = "Hi, I'm Freefall. Hold the talk keys and tell me what to do."
+    static let testReplyText = "Hi, I'm Friday. Hold the talk keys and tell me what to do."
     var testVoice: SpeechEngine?
 
     func playTestReply(_ text: String = AppState.testReplyText) {
@@ -314,7 +314,7 @@ final class AppState: ObservableObject {
     var workingOpenShortcut: Shortcut? { openShortcutNote == nil ? companion.open : nil }
     /// Set on the launch where a saved ⌃Space was changed to ⌃⇧Space.
     @Published var talkMovedNote: String?
-    /// The latest answer Freefall gave in words (Copy / Insert).
+    /// The latest answer Friday gave in words (Copy / Insert).
     @Published var answer: String?
     @Published var answerNote: String?
     /// The card holds what went wrong (an error, a lost connection), not an
@@ -419,6 +419,7 @@ final class AppState: ObservableObject {
     var quietSessions = false
     var pendingText: [PendingText] = []
     var forcedMode: InputMode?
+    var cancelVoicePanel: (() -> Void)?
     var session: ClientSession?
     let mic: any MicrophoneStreaming
     var audioSeq: UInt32 = 0
@@ -463,7 +464,7 @@ final class AppState: ObservableObject {
             companion = CompanionSettings.load(from: d)
         }
         mode = InputMode(rawValue: d.string(forKey: "mode") ?? "") ?? .background
-        brainURL = d.string(forKey: "brainURL") ?? Freefall.defaultBrainURL
+        brainURL = d.string(forKey: "brainURL") ?? Friday.defaultBrainURL
         if let saved = d.string(forKey: "provider") {
             provider = saved
             model = d.string(forKey: "model") ?? BrainLaunch.provider(named: saved).defaultModel
@@ -602,7 +603,7 @@ final class AppState: ObservableObject {
     }
 
     var brainConfigText: String? {
-        let config = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/freefall/config.toml")
+        let config = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/friday/config.toml")
         return try? String(contentsOf: config, encoding: .utf8)
     }
 
@@ -635,7 +636,7 @@ final class AppState: ObservableObject {
                              active: menuBarActivity.isActive, voiceLocal: voiceStaysLocal)
     }
 
-    /// Apps Private mode can share: running apps with a Dock icon, not Freefall.
+    /// Apps Private mode can share: running apps with a Dock icon, not Friday.
     static func shareableApps() -> [String] {
         let own = ProcessInfo.processInfo.processIdentifier
         let names = NSWorkspace.shared.runningApplications
@@ -767,7 +768,7 @@ final class AppState: ObservableObject {
         if firstLook, !OnboardingFlow.firstLookAllowed(autoStartBrain: autoStartBrain, brainURL: url.absoluteString,
                                                        sessionOpen: false) {
             status = .off
-            failPending("The first look needs Freefall to start its own brain on this Mac (Settings > Brain).")
+            failPending("The first look needs Friday to start its own brain on this Mac (Settings > Brain).")
             return
         }
         status = .connecting
@@ -1010,6 +1011,7 @@ final class AppState: ObservableObject {
         s.events.label = { [weak self] l in self?.label = BuddyState(label: l.label) }
         // The companion shows the brain's resting Listening only while the
         // mic is open; the stall stop (`checkMicrophoneAudio`) closes it too.
+        s.cancelVoicePanel = { [weak self] in self?.cancelVoicePanel?() }
         s.microphoneOpen = { [weak self] in self.map { $0.listening || $0.live } ?? false }
         s.events.task = { [weak self] t in self?.taskUpdated(t) }
         s.events.commandDone = { [weak self] c, out in
@@ -1024,7 +1026,7 @@ final class AppState: ObservableObject {
             if n.full != n.short { self?.showProblem(n.full) }
         }
         s.events.clock = { [weak self] c in self?.clock(c) }
-        s.events.log = { NSLog("Freefall: %@", $0) }
+        s.events.log = { NSLog("Friday: %@", $0) }
     }
 
     /// `replay`: History's "Replay in Dry-run". The title may have been written
@@ -1175,6 +1177,7 @@ final class AppState: ObservableObject {
     }
 
     func stop() {
+        cancelVoicePanel?()
         if localListening { endLive(notify: false) }
         pendingText.removeAll()  // a request still waiting for the brain is dropped too
         session?.userStop()
@@ -1309,7 +1312,7 @@ final class AppState: ObservableObject {
     private var phrases = LocalCommands()
     private var recognizing = false
     private let recognizer = AppleOnDeviceSpeech()
-    private static let wakeHint = "Say “Freefall, open Safari”"
+    private static let wakeHint = "Say “Friday, open Safari”"
 
     private func localChunk(_ data: Data, generation: Int) {
         guard generation == audioGeneration, localListening, live else { return }
@@ -1329,7 +1332,7 @@ final class AppState: ObservableObject {
                   let result, let command = LocalCommands.command(result) else { return }
             guard checkReadiness(for: .typed) == nil else {
                 endLive(notify: false)
-                showProblem("Check Freefall permissions before starting Live again.")
+                showProblem("Check Friday permissions before starting Live again.")
                 return
             }
             current.sendText(command)
@@ -1338,7 +1341,7 @@ final class AppState: ObservableObject {
 
     private func startLocalCommands() {
         guard let current = session, status == .connected, disclosureAccepted else {
-            showProblem("Connect to Freefall and accept the sharing settings before starting Live.")
+            showProblem("Connect to Friday and accept the sharing settings before starting Live.")
             if status != .connecting { connect() }
             return
         }
@@ -1356,7 +1359,7 @@ final class AppState: ObservableObject {
             guard localListening, generation == audioGeneration, current === session else { return }
             guard allowed, provider == "Local", disclosureAccepted else {
                 endLive(notify: false)
-                showProblem("Allow Freefall in System Settings > Privacy & Security > Speech Recognition and check your model settings.")
+                showProblem("Allow Friday in System Settings > Privacy & Security > Speech Recognition and check your model settings.")
                 return
             }
             current.resumeInput()
@@ -1364,7 +1367,7 @@ final class AppState: ObservableObject {
             beginAudioCapture(requiresLive: true, localOnly: true)
             do { try mic.start() } catch {
                 endLive(notify: false)
-                showProblem("Check Freefall’s microphone access and input device.")
+                showProblem("Check Friday’s microphone access and input device.")
                 return
             }
             liveDetail = Self.wakeHint
@@ -1423,7 +1426,7 @@ final class AppState: ObservableObject {
 
     /// Push to talk: hold ⌃Space. In Live mode the mic is already open.
     func startListening() {
-        session?.stopSpeaking()  // the talk shortcut silences Freefall at once
+        session?.stopSpeaking()  // the talk shortcut silences Friday at once
         guard !listening, !live else { return }
         guard disclosureAccepted else { needsDisclosure = true; showDisclosure(); return }
         // A denied microphone records silence: say so instead of showing Listening.
@@ -1633,7 +1636,7 @@ enum HistoryStore {
     /// Off for `--self-test`: its dry run never reads or joins the user's history.
     static var enabled = true
     static var url: URL {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Freefall")
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Friday")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("history.json")
     }
