@@ -4,6 +4,14 @@ Friday is a menu-bar assistant for Apple silicon Macs running macOS 14 or later.
 
 ![Friday setup preview with sample account data](previews/Friday-setup.png)
 
+## Talk while Friday works
+
+Hold **Control + Space** and say **“Open Safari and open YouTube and scroll down.”** Friday can begin the first step while you’re still speaking. Release to finish the request. Press **Escape twice** to cancel.
+
+[![One continuous voice request with three actions in sequence](docs/assets/talk-sequence.svg)](docs/voice-commands.md)
+
+**[Read the illustrated voice guide](docs/voice-commands.md)** for setup, supported commands, privacy and troubleshooting.
+
 ## Start
 
 Open **Friday** in your user Applications folder. Choose **Ollama** under manual configuration to use Ollama with `qwen3-vl:4b-instruct`. Review the sharing details and grant the permissions you want Friday to have. Settings can reopen setup. The new signature may require fresh permissions. The old Friday and Freefall can register conflicting keyboard shortcuts, so quit them before using this build.

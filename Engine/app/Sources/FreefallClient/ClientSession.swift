@@ -97,6 +97,7 @@ public struct SessionEvents {
     public var connected: (SessionCreated) -> Void = { _ in }
     public var disconnected: (String) -> Void = { _ in }
     public var label: (LabelUpdated) -> Void = { _ in }
+    public var userStopped: () -> Void = {}
     public var task: (TaskUpdated) -> Void = { _ in }
     public var clock: (ClockReport) -> Void = { _ in }
     public var say: (String) -> Void = { _ in }
@@ -582,6 +583,14 @@ public final class ClientSession {
         send(EventType.inputTextAppend, InputTextAppend(text: text, spoken: true))
     }
 
+    public func sendSpokenClause(_ text: String) {
+        guard !stopped else { return }
+        var clause = InputTextAppend(text: text, spoken: true)
+        let point = Displays.pointer
+        clause.pointer = ClientState.Point(x: Double(point.x).rounded(), y: Double(point.y).rounded())
+        send(EventType.inputTextAppend, clause)
+    }
+
     /// Push to talk pressed (not Live, which streams continuously).
     public func beginTalk() {
         talk.begin(keeping: config.onDeviceSpeech != nil)
@@ -914,11 +923,12 @@ public final class ClientSession {
                     takeoverPending = false
                     halt(nack: nil)
                 }
+                guard !stopped else { return }
                 overlay?.model.setLabel(Self.shownLabel(l.label, microphoneOpen: microphoneCapturing), detail: l.detail)
                 events.label(l)
             }
         case EventType.commands:
-            guard !takeoverPending else { return }  // old commands may still be in flight
+            guard !stopped, !takeoverPending else { return }  // old commands may still be in flight
             if let c = try? env.payload(CommandsEvent.self) {
                 // A command delivered again never runs twice; the brain
                 // already has (or will get) the first run's result.
@@ -1354,15 +1364,15 @@ public final class ClientSession {
         case .ignore: return
         case .interrupt: halt(nack: .userInput)
         case .killAll:
-            halt(nack: .escape)
-            stopped = true
-            overlay?.model.set(state: .paused, text: "Stopped")
+            userStop()
         }
     }
 
     public func userStop() {
         stopped = true
         halt(nack: .escape)
+        overlay?.model.set(state: .paused, text: "Stopped")
+        events.userStopped()
     }
 
     /// Cancel pending work, release held input, tell the brain.

@@ -106,3 +106,27 @@ struct CompanionRecoveryTests {
         #expect(state.answer == "The invoice total is 120 EUR." && !state.answerIsProblem)
     }
 }
+
+extension CompanionRecoveryTests {
+    @Test func stopEndsTaskWithoutServerReply() {
+        let enabled = HistoryStore.enabled
+        HistoryStore.enabled = false
+        defer { HistoryStore.enabled = enabled }
+        let (state, _, _) = app()
+        let client = session(state)
+        state.brainSession = "test"
+        let progress = TaskUpdated(taskID: "1", state: "active", title: "Open Safari")
+        client.events.task(progress)
+        #expect(state.current != nil)
+        state.stop()
+        #expect(client.stopped)
+        #expect(state.current == nil)
+        #expect(state.tasks.first?.state == "stopped")
+        #expect(state.tasks.first?.ended != nil)
+        client.events.task(progress)
+        #expect(state.current == nil)
+        client.resumeInput()
+        client.events.task(TaskUpdated(taskID: "2", state: "active", title: "Next"))
+        #expect(state.current?.title == "Next")
+    }
+}

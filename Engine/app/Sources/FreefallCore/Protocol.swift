@@ -378,6 +378,7 @@ public struct InputTextAppend: Codable, Equatable, Sendable {
     /// The app's on-device transcript of a push to talk the brain could not
     /// transcribe: handled as speech (docs/PROTOCOL.md).
     public var spoken: Bool? = nil
+    public var pointer: ClientState.Point? = nil
     public init(text: String, replay: Bool? = nil, spoken: Bool? = nil) {
         self.text = text
         self.replay = replay

@@ -4,6 +4,7 @@ import Combine
 import FreefallClient
 import FreefallCore
 import Security
+import Speech
 
 /// One executed line and its six clocks (ms), for the popover and History.
 struct Step: Identifiable, Codable, Equatable {
@@ -57,6 +58,8 @@ enum TaskBook {
     static func update(_ t: TaskUpdated, session: String?, mode: String, in tasks: inout [TaskRecord], now: Date = Date()) {
         let key = run(session: session, task: t.task_id)
         if let i = tasks.firstIndex(where: { $0.run == key }) {
+            // A delayed progress event must not restart a locally stopped timer.
+            if tasks[i].state == "stopped", t.state == "active" || t.state == "queued" { return }
             tasks[i].state = t.state
             tasks[i].title = t.title
             if let n = t.notes { tasks[i].notes = n }
@@ -87,6 +90,13 @@ enum TaskBook {
     static func activeIndex(session: String?, in tasks: [TaskRecord]) -> Int? {
         let prefix = run(session: session, task: "")
         return tasks.firstIndex { $0.state == "active" && ($0.run?.hasPrefix(prefix) ?? false) }
+    }
+
+    static func stopActive(in tasks: inout [TaskRecord], now: Date = Date()) {
+        for i in tasks.indices where tasks[i].state == "active" {
+            tasks[i].state = "stopped"
+            tasks[i].ended = tasks[i].ended ?? now
+        }
     }
 
     /// Records a finished command as a step of the active task, matching
@@ -420,7 +430,14 @@ final class AppState: ObservableObject {
     var pendingText: [PendingText] = []
     var forcedMode: InputMode?
     var cancelVoicePanel: (() -> Void)?
-    var session: ClientSession?
+    var session: ClientSession? {
+        didSet {
+            if oldValue != nil, oldValue !== session {
+                cancelHeldSpeech()
+                finishActiveTasks()
+            }
+        }
+    }
     let mic: any MicrophoneStreaming
     var audioSeq: UInt32 = 0
     /// Monotonic clock for the microphone arrival watchdog; replaced in tests.
@@ -520,6 +537,7 @@ final class AppState: ObservableObject {
         voiceRate = d.object(forKey: "voiceRate") as? Double ?? 0.5
         pointerTolerance = PointerTolerance(rawValue: d.string(forKey: "pointerTolerance") ?? "") ?? .standard
         tasks = HistoryStore.load()
+        finishActiveTasks()
         // Before the set existed a plain flag was stored. An old `true`
         // counts as accepted for the current recipients (Live off): turning
         // Live on, or a new company, asks again.
@@ -729,7 +747,7 @@ final class AppState: ObservableObject {
         return "\(p.name) needs a key. Paste it in Settings > Models."
     }
 
-    var current: TaskRecord? { tasks.first { $0.state == "active" } }
+    var current: TaskRecord? { TaskBook.activeIndex(session: brainSession, in: tasks).map { tasks[$0] } }
     var recent: [TaskRecord] { Array(tasks.filter { $0.state != "active" }.prefix(3)) }
 
     // MARK: - Session
@@ -879,6 +897,7 @@ final class AppState: ObservableObject {
     }
 
     func failPending(_ why: String) {
+        cancelHeldSpeech()
         pendingText.removeAll()
         if firstLook {
             firstLookState = .failed(why)
@@ -948,6 +967,7 @@ final class AppState: ObservableObject {
         s.events.connected = { [weak self, weak s] created in
             guard let self, let s, self.session === s else { return }
             self.status = .connected
+            defer { self.drainSpeech() }
             self.brainSession = created.session
             self.brainReportsVoiceLocal = created.voice_local
             self.brainReportsDecider = created.decider
@@ -994,6 +1014,8 @@ final class AppState: ObservableObject {
             // a session refused before it opened (Drive without Input
             // Monitoring) would only fail again.
             let lost = self.status == .connected || self.reconnectAttempt > 0
+            self.cancelHeldSpeech()
+            self.finishActiveTasks()
             self.status = .unreachable(why)
             self.failPending(why)
             if self.live { self.endLive(notify: false) }
@@ -1008,17 +1030,38 @@ final class AppState: ObservableObject {
             self?.demoSaid = text
             self?.showAnswer(text)
         }
-        s.events.label = { [weak self] l in self?.label = BuddyState(label: l.label) }
+        s.events.label = { [weak self, weak s] l in
+            guard let self, let s, self.session === s else { return }
+            self.label = BuddyState(label: l.label)
+        }
         // The companion shows the brain's resting Listening only while the
         // mic is open; the stall stop (`checkMicrophoneAudio`) closes it too.
         s.cancelVoicePanel = { [weak self] in self?.cancelVoicePanel?() }
         s.microphoneOpen = { [weak self] in self.map { $0.listening || $0.live } ?? false }
-        s.events.task = { [weak self] t in self?.taskUpdated(t) }
+        s.events.task = { [weak self, weak s] t in
+            guard let self, let s, self.session === s else { return }
+            if s.stopped && t.state == "active" { return }
+            let wasCurrent = self.current?.run == TaskBook.run(session: self.brainSession, task: t.task_id)
+            self.taskUpdated(t)
+            guard wasCurrent else { return }
+            if t.state == "stopped" { self.cancelHeldSpeech() }
+            if t.state == "done" {
+                self.spokenInFlight = false
+                // Give the server a turn to finish publishing the previous task.
+                DispatchQueue.main.async { [weak self] in self?.drainSpeech() }
+            }
+        }
+        s.events.userStopped = { [weak self, weak s] in
+            guard let self, let s, self.session === s else { return }
+            self.cancelHeldSpeech()
+            self.finishActiveTasks()
+        }
         s.events.commandDone = { [weak self] c, out in
             if c.line.hasPrefix("type ") { self?.insertFinished(ok: out.ok, dryRun: c.mode == InputMode.dryRun.rawValue) }
             self?.commandDone(c, out)
         }
-        s.events.error = { [weak self] e in
+        s.events.error = { [weak self, weak s] e in
+            if let self, let s, self.session === s, self.spokenInFlight { self.cancelHeldSpeech() }
             if e.code == "insert" || e.code == "bad_event" { self?.insertFinished(ok: false, dryRun: false) }
             // The overlay shows the short line (ClientSession); when that
             // line could not say it all, the card has the whole reason.
@@ -1176,10 +1219,18 @@ final class AppState: ObservableObject {
         connect()
     }
 
+    private func finishActiveTasks() {
+        guard tasks.contains(where: { $0.state == "active" }) else { return }
+        TaskBook.stopActive(in: &tasks)
+        HistoryStore.save(tasks, session: brainSession)
+    }
+
     func stop() {
+        cancelHeldSpeech()
         cancelVoicePanel?()
         if localListening { endLive(notify: false) }
         pendingText.removeAll()  // a request still waiting for the brain is dropped too
+        finishActiveTasks()
         session?.userStop()
         cancelFirstLook("Stopped before it finished.")
     }
@@ -1195,7 +1246,7 @@ final class AppState: ObservableObject {
 
     /// Starts the watchdog for one capture run and wires the mic callbacks to
     /// that run's generation, so a late callback from an earlier run is ignored.
-    private func beginAudioCapture(requiresLive: Bool, localOnly: Bool = false) {
+    private func beginAudioCapture(requiresLive: Bool, localOnly: Bool = false, stream: HeldSpeech? = nil) {
         audioWarningShowing = false
         audioWatchLock.lock()
         audioGeneration &+= 1
@@ -1205,15 +1256,22 @@ final class AppState: ObservableObject {
         mic.onLevel = { [weak self] lv in
             DispatchQueue.main.async {
                 guard let self, self.audioGeneration == gen else { return }
+                self.heldSpeech?.level(lv)
                 self.overlay.model.setMicLevel(lv)
             }
         }
+        let streamingRequest = stream?.request
         mic.onChunk = { [weak self] c in
             guard let self else { return }
             self.audioWatchLock.lock()
             let current = self.audioGeneration
             self.audioWatchLock.unlock()
             guard current == gen else { return }
+            if let streamingRequest {
+                self.noteAudio(gen, at: self.audioClock())
+                if let buffer = AppleOnDeviceSpeech.buffer(c) { streamingRequest.append(buffer) }
+                return
+            }
             if localOnly {
                 self.noteAudio(gen, at: self.audioClock())
                 DispatchQueue.main.async { [weak self] in
@@ -1425,9 +1483,64 @@ final class AppState: ObservableObject {
     }
 
     /// Push to talk: hold ⌃Space. In Live mode the mic is already open.
+    private var heldSpeech: HeldSpeech?
+    private var spokenQueue: [String] = []
+    private var spokenInFlight = false
+
+    private func cancelHeldSpeech() {
+        spokenQueue.removeAll()
+        spokenInFlight = false
+        heldSpeech?.cancel()
+        heldSpeech = nil
+        if listening && !live {
+            mic.stop()
+            endAudioCapture()
+            listening = false
+        }
+    }
+
+    private func drainSpeech() {
+        guard !spokenInFlight, !spokenQueue.isEmpty, current == nil,
+              let session, status == .connected, !session.stopped, disclosureAccepted else { return }
+        if let problem = checkReadiness(for: .typed) {
+            cancelHeldSpeech()
+            showProblem(problem.full)
+            return
+        }
+        spokenInFlight = true
+        session.sendSpokenClause(spokenQueue.removeFirst())
+    }
+
+    private func configureHeldSpeech() -> HeldSpeech? {
+        guard mic is MicStreamer,
+              let stream = HeldSpeech(locale: SpeechFallback.locale(voiceLanguage: voiceLanguage)) else { return nil }
+        heldSpeech = stream
+        stream.commands = { [weak self, weak stream] batch in
+            guard let self, let stream, self.heldSpeech === stream, !batch.isEmpty else { return }
+            if batch.contains(where: { ["stop", "cancel", "never mind"].contains($0.lowercased().trimmingCharacters(in: .punctuationCharacters)) }) {
+                self.stop()
+                return
+            }
+            self.spokenQueue += batch
+            self.drainSpeech()
+        }
+        stream.finished = { [weak self, weak stream] problem in
+            guard let self, let stream, self.heldSpeech === stream else { return }
+            self.heldSpeech = nil
+            if self.listening {
+                self.mic.stop()
+                self.endAudioCapture()
+                self.listening = false
+            }
+            if let problem { self.showProblem(problem) }
+            if self.current == nil && !self.spokenInFlight { self.overlay.model.set(state: .idle) }
+        }
+        return stream
+    }
+
     func startListening() {
         session?.stopSpeaking()  // the talk shortcut silences Friday at once
-        guard !listening, !live else { return }
+        guard !listening, !live, heldSpeech == nil else { return }
         guard disclosureAccepted else { needsDisclosure = true; showDisclosure(); return }
         // A denied microphone records silence: say so instead of showing Listening.
         if let problem = checkReadiness(for: .spoken) {
@@ -1437,13 +1550,17 @@ final class AppState: ObservableObject {
         if session == nil || status != .connected { connect() }
         session?.resumeInput()
         mic.deviceID = chosenMicrophone
-        session?.beginTalk()
-        beginAudioCapture(requiresLive: false)
+        let stream = configureHeldSpeech()
+        if stream == nil { session?.beginTalk() }
+        beginAudioCapture(requiresLive: false, stream: stream)
         do {
             try mic.start()
             listening = true
+            stream?.start()
             overlay.model.set(state: .listening)
         } catch {
+            stream?.cancel()
+            heldSpeech = nil
             endAudioCapture()
             overlay.model.showError("Microphone unavailable")
         }
@@ -1454,6 +1571,11 @@ final class AppState: ObservableObject {
         mic.stop()
         endAudioCapture()
         listening = false
+        if let heldSpeech {
+            heldSpeech.release()
+            if current == nil { overlay.model.set(state: .thinking) }
+            return
+        }
         session?.endAudio()
         overlay.model.set(state: .thinking)
     }
