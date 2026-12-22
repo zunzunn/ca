@@ -6,3 +6,8 @@ ComputerAssistant
 .build/
 Tasks.json
 Friday
+
+!Engine/**/Tests/
+!Engine/**/Tests/**
+!Engine/**/**Tests/
+!Engine/**/**Tests/**
