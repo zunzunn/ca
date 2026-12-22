@@ -92,7 +92,18 @@ public final class BuddyModel: ObservableObject {
 
     @Published public var state: BuddyState = .idle
     @Published public var labelText: String = ""
-    @Published public private(set) var pose = Pose()
+    private var currentPose = Pose()
+    public private(set) var pose: Pose {
+        get { currentPose }
+        set { objectWillChange.send(); currentPose = newValue }
+    }
+
+    /// Keep the next flight origin current without invalidating SwiftUI.
+    func parkHidden(pointer: CGPoint) {
+        guard followPointer else { return }
+        currentPose.tip = CGPoint(x: pointer.x + Theme.Buddy.restOffset.width, y: pointer.y + Theme.Buddy.restOffset.height)
+        velocity = .zero
+    }
     @Published public var bubble: Bubble?
     @Published public var confirm: Confirm?
     @Published public var micLevel: Double = 0

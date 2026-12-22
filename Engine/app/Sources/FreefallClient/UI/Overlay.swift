@@ -292,8 +292,18 @@ public final class OverlayController {
 
     func step() {
         let pointer = Displays.pointer
-        model.advance(pointer: pointer)
-        drawing.step(pointer: pointer, now: model.pose.time)
+        let now = BuddyModel.now
+        // The plane is hidden at rest. Never skip flight completions, ink,
+        // confirmation deadlines or the separate drawing clock.
+        if model.state != .idle || model.flight != nil || model.tracePath != nil ||
+            model.holdUntil != nil || model.confirm != nil || model.bubble != nil ||
+            !model.landing.isEmpty || !model.ink.isEmpty || model.ripple != nil ||
+            model.burstStart != nil || model.stateReset != nil || model.errorStart != nil {
+            model.advance(pointer: pointer, now: now)
+        } else {
+            model.parkHidden(pointer: pointer)
+        }
+        drawing.step(pointer: pointer, now: now)
         // Clicks pass through except over a pill.
         let pill = model.pillRect?.insetBy(dx: -2, dy: -2)
         // The pill takes clicks once the pointer reaches it, so drive mode

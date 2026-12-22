@@ -32,17 +32,26 @@ import Speech
     active = true
     let token = generation
     let prefix = assistant.goal.isEmpty ? "" : assistant.goal + " "
-    assistant.status = "Checking microphone and speech permissions…"
+    assistant.status = "Starting microphone…"
     Task { [self] in
-      let allowed = await AVCaptureDevice.requestAccess(for: .audio)
+      guard generation == token else { return }
+      var allowed = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+      if !allowed && AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
+        assistant.status = "Allow microphone access to speak."
+        allowed = await AVCaptureDevice.requestAccess(for: .audio)
+      }
       guard generation == token else { return }
       guard allowed else {
         assistant.status = "Allow microphone access in System Settings."
         stop()
         return
       }
-      let auth = await withCheckedContinuation { continuation in
-        SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
+      var auth = SFSpeechRecognizer.authorizationStatus()
+      if auth == .notDetermined {
+        assistant.status = "Allow on-device speech recognition."
+        auth = await withCheckedContinuation { continuation in
+          SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
+        }
       }
       guard generation == token else { return }
       guard auth == .authorized, let speech = SFSpeechRecognizer(), speech.isAvailable,

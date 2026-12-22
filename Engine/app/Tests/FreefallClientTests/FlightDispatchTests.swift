@@ -264,3 +264,21 @@ import Testing
         }
     }
 }
+
+@MainActor @Test func hiddenPlaneDoesNotInvalidateAndLandingStillRuns() {
+    let overlay = OverlayController()
+    let model = overlay.model
+    var updates = 0
+    let token = model.objectWillChange.sink { updates += 1 }
+    defer { token.cancel() }
+    for _ in 0..<60 { overlay.step() }
+    #expect(updates == 0)
+    var landed = false
+    model.landing.append((0, { landed = true }))
+    overlay.step()
+    #expect(landed)
+    model.set(state: .working)
+    let before = updates
+    overlay.step()
+    #expect(updates > before)
+}
