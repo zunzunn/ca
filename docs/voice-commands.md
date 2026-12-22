@@ -11,8 +11,8 @@ Already using Friday? Skip to [Before your first command](#before-your-first-com
 On an Apple silicon Mac running macOS 14 or later, install Xcode or its command-line tools and [uv](https://docs.astral.sh/uv/getting-started/installation/). Run these commands in Terminal.
 
 ```sh
-git clone https://github.com/zunzunn/ca.git
-cd ca
+git clone https://github.com/zunzunn/friday.git
+cd friday
 sh build.sh --install
 open ~/Applications/Friday.app
 ```
