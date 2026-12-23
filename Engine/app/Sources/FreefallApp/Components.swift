@@ -33,6 +33,9 @@ struct Keycap: View {
 struct ModeSegments: View {
     @Binding var mode: InputMode
     var driveAllowed: Bool
+    var glass = false
+    @Namespace private var selection
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         HStack(spacing: 2) {
             ForEach(InputMode.allCases, id: \.self) { m in
@@ -42,9 +45,12 @@ struct ModeSegments: View {
                         .font(.system(size: 12, weight: mode == m ? .semibold : .regular))
                         .foregroundStyle(disabled ? P.ink3 : P.ink)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 24)
+                        .frame(height: glass ? 29 : 24)
                         .background {
-                            if mode == m {
+                            if mode == m && glass {
+                                FridayGlass(radius: 16, accent: .blue.opacity(0.12))
+                                    .matchedGeometryEffect(id: "mode", in: selection)
+                            } else if mode == m {
                                 RoundedRectangle(cornerRadius: Theme.Radius.segment).fill(P.surface)
                                     .shadow(color: .black.opacity(0.08), radius: 1.5, y: 1)
                             }
@@ -58,8 +64,8 @@ struct ModeSegments: View {
             }
         }
         .padding(2)
-        .background(RoundedRectangle(cornerRadius: 9).fill(P.surfaceSunken))
-        .animation(Theme.Motion.snappy, value: mode)
+        .background(RoundedRectangle(cornerRadius: glass ? 19 : 9).fill(P.surfaceSunken.opacity(glass ? 0.58 : 1)))
+        .animation(reduceMotion ? nil : Theme.Motion.snappy, value: mode)
     }
 }
 

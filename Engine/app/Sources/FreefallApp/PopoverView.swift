@@ -12,6 +12,7 @@ struct PopoverView: View {
     var maximumHeight: CGFloat?
     @ViewState private var activityHeight: CGFloat = 0
     @FocusState var askFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The controller for the popover or the floating window. AppKit places
     /// the popover from the view's size when the controller is attached, so
@@ -26,25 +27,25 @@ struct PopoverView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header.padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 10)
+            header.padding(.horizontal, 17).padding(.top, 14).padding(.bottom, 12)
             if let note = state.brainNote, state.status != .connected {
                 brainProblem(note).padding(.horizontal, 14).padding(.bottom, 10)
-            }
-            if state.status == .connected {
-                sending.padding(.horizontal, 14).padding(.bottom, 10)
             }
             if let offer = state.modelOffer {
                 modelOffer(offer).padding(.horizontal, 14).padding(.bottom, 10)
             }
             askField.padding(.horizontal, 14)
-            talkHint.padding(.horizontal, 14).padding(.top, 6)
+            talkHint.padding(.horizontal, 22).padding(.top, 8)
             if let note = state.talkMovedNote ?? state.shortcutNote {
                 shortcutNotice(note, dismissable: state.talkMovedNote != nil).padding(.horizontal, 14).padding(.top, 6)
             }
             if let note = state.updateNote {
                 updateNotice(note).padding(.horizontal, 14).padding(.top, 6)
             }
-            mode.padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 12)
+            mode.padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 10)
+            if state.status == .connected {
+                sending.padding(.horizontal, 17).padding(.bottom, 13)
+            }
             if maximumHeight != nil {
                 // Its natural height until the screen runs out; then only the
                 // answer, the steps and Recent scroll, and the controls stay.
@@ -62,7 +63,8 @@ struct PopoverView: View {
         .frame(width: 360)
         .frame(maxHeight: maximumHeight)
         .fixedSize(horizontal: false, vertical: true)
-        .background(P.surface.opacity(Theme.Accessibility.reduceTransparency ? 1 : 0))
+        .background(FridayAtmosphere())
+        .environment(\.colorScheme, .dark)
     }
 
     private var activity: some View {
@@ -76,7 +78,7 @@ struct PopoverView: View {
                 now(t).padding(14)
             }
             Divider().overlay(P.hairline)
-            recent.padding(14)
+            recent.padding(.horizontal, 18).padding(.vertical, 12)
         }
     }
 
@@ -135,8 +137,8 @@ struct PopoverView: View {
     /// What streams, and to whom, while connected.
     var sending: some View {
         HStack(spacing: 6) {
-            Circle().fill(P.canopy).frame(width: 6, height: 6)
-            Text(state.sendingText).font(T.callout).foregroundStyle(P.ink2).lineLimit(2)
+            Image(systemName: "lock.shield").font(.system(size: 13)).foregroundStyle(OB.accentText)
+            Text(state.sendingText).font(.system(size: 11)).foregroundStyle(P.ink2).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
@@ -144,13 +146,15 @@ struct PopoverView: View {
 
     var header: some View {
         HStack(spacing: 8) {
-            DropMark(size: 16)
-            Text("Friday").font(T.headline).foregroundStyle(P.ink)
+            Plane().frame(width: 23, height: 23)
+            Text("Friday").font(.system(size: 18, weight: .semibold, design: .rounded)).foregroundStyle(P.ink)
             Spacer()
             HStack(spacing: 5) {
                 Circle().fill(statusText.1).frame(width: 6, height: 6)
                 Text(statusText.0).font(T.caption).foregroundStyle(P.ink2)
             }
+            .padding(.horizontal, 10).frame(height: 26)
+            .background(FridayGlass(radius: 16))
             .accessibilityElement(children: .combine)
             Button(action: openSettings) {
                 Image(systemName: "gearshape").font(.system(size: 13)).foregroundStyle(P.ink2).frame(width: 24, height: 24)
@@ -164,28 +168,34 @@ struct PopoverView: View {
         HStack(spacing: 8) {
             Button { state.listening ? state.stopListening() : state.startListening() } label: {
                 ZStack {
-                    Circle().fill(state.listening ? P.canopy : Color.clear)
-                    Circle().stroke(state.listening ? Color.clear : P.canopy, lineWidth: 1.2)
-                    Image(systemName: "mic.fill").font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(state.listening ? .white : P.canopy)
+                    Circle().fill((state.listening ? P.cutaway : OB.action).gradient)
+                    Image(systemName: state.listening ? "waveform" : "mic.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .contentTransition(.symbolEffect(.replace))
                 }
-                .frame(width: 28, height: 28)
+                .frame(width: 32, height: 32)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(state.listening ? "Stop listening" : "Talk")
             .help("Talk: hold \(state.companion.talk.display)")
-            TextField("Ask Friday to do something", text: $state.draft)
+            TextField("Ask Friday…", text: $state.draft)
                 .textFieldStyle(.plain)
                 .font(T.body)
                 .foregroundStyle(P.ink)
                 .focused($askFocused)
                 .onSubmit { state.ask(state.draft) }
+            Image(systemName: "return")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(P.ink3)
+                .accessibilityHidden(true)
         }
-        .padding(.leading, 6)
-        .padding(.trailing, 8)
-        .frame(height: 40)
-        .background(RoundedRectangle(cornerRadius: Theme.Radius.field).fill(P.surfaceSunken))
-        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.field).stroke(askFocused ? P.canopy.opacity(0.6) : P.hairline, lineWidth: askFocused ? 1.5 : 0.5))
+        .padding(.leading, 8).padding(.trailing, 15)
+        .frame(height: 48)
+        .background(FridayGlass(radius: 24, accent: .blue.opacity(askFocused ? 0.08 : 0)))
+        .overlay(Capsule().strokeBorder(askFocused ? OB.accentText.opacity(0.68) : .clear, lineWidth: 1.25))
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: askFocused)
+        .animation(reduceMotion ? nil : .snappy, value: state.listening)
     }
 
     /// The talk shortcut, in words, right under the field (users asked for a
@@ -194,9 +204,9 @@ struct PopoverView: View {
         HStack(spacing: 6) {
             Text("Hold").font(T.caption).foregroundStyle(P.ink2)
             Keycap(text: state.companion.talk.display)
-            Text("to talk from any app").font(T.caption).foregroundStyle(P.ink2)
+            Text("to talk").font(T.caption).foregroundStyle(P.ink2)
             Spacer(minLength: 4)
-            Text("⌃,  Friday").font(T.caption).foregroundStyle(P.canopy)
+            Text("⌃,  Voice panel").font(T.caption).foregroundStyle(OB.accentText)
                 .help("Instant commands need no model: " + Friday.instantExamples.joined(separator: ", "))
         }
         .accessibilityElement(children: .combine)
@@ -233,7 +243,7 @@ struct PopoverView: View {
     /// Live: always-on voice + screen session (README: Live mode).
     var liveToggle: some View {
         HStack(spacing: 8) {
-            Circle().fill(state.live ? P.canopy : P.ink3).frame(width: 6, height: 6)
+            Image(systemName: "waveform").font(.system(size: 16, weight: .medium)).foregroundStyle(state.live ? P.landed : OB.accentText).frame(width: 22)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Live").font(T.label).foregroundStyle(P.ink)
                 Text(state.live ? (state.liveDetail ?? "Listening and watching") : (state.provider == "Local" ? "Say “Friday” before each request" : "Talk while it watches and acts"))
@@ -248,12 +258,12 @@ struct PopoverView: View {
 
     var mode: some View {
         VStack(alignment: .leading, spacing: 7) {
-            liveToggle.padding(.bottom, 3)
-            ModeSegments(mode: $state.mode, driveAllowed: state.driveConsent)
+            liveToggle.padding(.horizontal, 5).padding(.bottom, 5)
+            ModeSegments(mode: $state.mode, driveAllowed: state.driveConsent, glass: true)
             Text(BrainLaunch.provider(named: state.provider).scripted && state.mode != .guide
                  ? "The Demo model always runs as a dry run (or Guide): it plans and clicks nothing."
-                 : state.mode.note).font(T.callout).foregroundStyle(P.ink2)
-                .animation(Theme.Motion.snappy, value: state.mode)
+                 : state.mode.note).font(.system(size: 11)).foregroundStyle(P.ink2).padding(.horizontal, 5)
+                .animation(reduceMotion ? nil : Theme.Motion.snappy, value: state.mode)
         }
     }
 
@@ -346,9 +356,9 @@ struct PopoverView: View {
             ForEach(state.recent) { t in
                 HStack(spacing: 8) {
                     StepGlyph(status: t.landed ? .done : .failed)
-                    Text(t.title).font(T.body).foregroundStyle(P.ink).lineLimit(1).truncationMode(.middle)
+                    Text(t.title).font(.system(size: 12.5, weight: .medium)).foregroundStyle(P.ink).lineLimit(1).truncationMode(.tail).help(t.title)
                     Spacer()
-                    Text(formatDuration(t.duration)).font(T.mono.monospacedDigit()).foregroundStyle(P.ink3)
+                    Text(formatDuration(t.duration)).font(.system(size: 11).monospacedDigit()).foregroundStyle(P.ink3)
                     Text(ago(t.started)).font(T.caption).foregroundStyle(P.ink3).frame(width: 34, alignment: .trailing)
                 }
                 .frame(height: 26)
@@ -359,8 +369,8 @@ struct PopoverView: View {
 
     var footer: some View {
         HStack(spacing: 14) {
-            Button("History", action: openHistory).buttonStyle(LinkButton())
-            Button("Settings", action: openSettings).buttonStyle(LinkButton())
+            Button(action: openHistory) { Label("History", systemImage: "clock.arrow.circlepath") }.buttonStyle(LinkButton())
+            Button(action: openSettings) { Label("Settings", systemImage: "gearshape") }.buttonStyle(LinkButton())
             Spacer()
             Button("Quit") { NSApp.terminate(nil) }.buttonStyle(LinkButton())
         }

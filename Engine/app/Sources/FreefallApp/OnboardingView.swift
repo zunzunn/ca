@@ -29,7 +29,6 @@ struct OnboardingView: View {
     @ViewState var launchAtLogin = false
     @ViewState var launchNote: String?
     @Environment(\.accessibilityReduceMotion) var reduceMotion
-    @Environment(\.colorScheme) var scheme
     @Environment(\.onboardingStatic) var isStatic
     @ScaledMetric(relativeTo: .largeTitle) var titleSize: CGFloat = 28
     @ScaledMetric(relativeTo: .title3) var subtitleSize: CGFloat = 15
@@ -58,15 +57,21 @@ struct OnboardingView: View {
         OnboardingFlow.Facts(consentCovered: state.disclosureAccepted, permissionsGranted: grantedCount == 3)
     }
 
+    @Namespace private var progress
+
     var body: some View {
         ZStack {
-            OB.surface
-            stepPage
-                .id(flow.step)
-                .transition(pageTransition)
+            FridayAtmosphere()
+            VStack(spacing: 0) {
+                topBar.padding(.horizontal, 36).padding(.top, 24).padding(.bottom, 10)
+                stepPage
+                    .id(flow.step)
+                    .transition(pageTransition)
+            }
         }
         .frame(width: Self.size.width, height: Self.size.height)
         .ignoresSafeArea()
+        .environment(\.colorScheme, .dark)
         .onAppear {
             perms.poll()
             mic.refresh()
@@ -95,12 +100,12 @@ struct OnboardingView: View {
 
     var pageTransition: AnyTransition {
         reduceMotion ? .opacity
-            : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
-                          removal: .move(edge: .leading).combined(with: .opacity))
+            : .asymmetric(insertion: .offset(x: 24).combined(with: .opacity),
+                          removal: .offset(x: -16).combined(with: .opacity))
     }
 
     var pageAnimation: Animation {
-        reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.5, dampingFraction: 0.88)
+        reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.42, dampingFraction: 0.91)
     }
 
     // MARK: - Moves
@@ -166,9 +171,10 @@ struct OnboardingView: View {
 
     var stepPage: some View {
         VStack(spacing: 0) {
-            topBar.padding(.horizontal, 28).padding(.top, 22).padding(.bottom, 12)
             if heroHeight > 0 {
-                hero.frame(height: heroHeight).frame(maxWidth: .infinity).clipped().accessibilityHidden(true)
+                hero.frame(width: Self.size.width - 40, height: heroHeight)
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .accessibilityHidden(true)
             }
             scrolling {
                 VStack(alignment: .leading, spacing: 0) {
@@ -180,8 +186,8 @@ struct OnboardingView: View {
                 .padding(.bottom, 12)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Rectangle().fill(OB.line).frame(height: 1).accessibilityHidden(true)
-            footer.padding(.horizontal, 40).padding(.vertical, 14)
+            Divider().opacity(0.5).accessibilityHidden(true)
+            footer.padding(.horizontal, 40).padding(.vertical, 14).background(.ultraThinMaterial)
         }
     }
 
@@ -199,7 +205,7 @@ struct OnboardingView: View {
     /// filled; finished ones carry a check (never colour alone).
     var topBar: some View {
         HStack(spacing: 12) {
-            FlyingPlane().frame(width: 35, height: 35)
+            Plane().frame(width: 29, height: 29)
             Text("Friday").font(.system(.title3, weight: .bold)).foregroundStyle(OB.ink)
                 .accessibilityHidden(true)
             Spacer()
@@ -207,8 +213,7 @@ struct OnboardingView: View {
                 ForEach(OnboardingTab.allCases, id: \.self) { tab in tabPill(tab) }
             }
             .padding(3)
-            .background(Capsule().fill(OB.card))
-            .overlay(Capsule().stroke(OB.line, lineWidth: 1))
+            .background(FridayGlass(radius: 22))
             .accessibilityElement(children: .ignore)
             .obLabel(progressLabel)
         }
@@ -227,7 +232,12 @@ struct OnboardingView: View {
         }
         .foregroundStyle(current ? OB.actionText : OB.ink2)
         .padding(.horizontal, 12).frame(minHeight: 28)
-        .background(Capsule().fill(current ? OB.action : Color.clear))
+        .background {
+            if current {
+                Capsule().fill(OB.action.gradient)
+                    .matchedGeometryEffect(id: "step", in: progress)
+            }
+        }
     }
 
     var progressLabel: String {
@@ -236,21 +246,30 @@ struct OnboardingView: View {
             + (flow.step == .share ? ", what is sent" : "")
     }
 
-    var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if flow.step == .agent {
-                ZStack(alignment: .trailing) {
-                    Canvas { c, size in
-                        var route = Path()
-                        route.move(to: CGPoint(x: 0, y: 47))
-                        route.addCurve(to: CGPoint(x: 348,y: 40), control1: CGPoint(x: 125,y: -15), control2: CGPoint(x: 245,y: 88))
-                        route.addCurve(to: CGPoint(x: 308,y: 33), control1: CGPoint(x: 409,y: 0), control2: CGPoint(x: 319,y: -1))
-                        route.addCurve(to: CGPoint(x: size.width - 79,y: 34), control1: CGPoint(x: 293,y: 88), control2: CGPoint(x: 491,y: 39))
-                        c.stroke(route, with: .color(OB.accentText.opacity(0.55)), style: StrokeStyle(lineWidth: 1.7, lineCap: .round, dash: [4,6]))
-                    }
-                    FlyingPlane().frame(width: 77, height: 77).padding(.trailing, 9)
-                }.frame(height: 79).accessibilityHidden(true)
+    @ViewBuilder var header: some View {
+        if flow.step == .agent {
+            VStack(alignment: .leading, spacing: 7) {
+                Text(copy.title)
+                    .font(.system(size: titleSize + 4, weight: .bold, design: .rounded))
+                    .obLabel(copy.title)
+                    .accessibilityAddTraits(.isHeader)
+                Text(copy.subtitle)
+                    .font(.system(size: subtitleSize))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 294, alignment: .leading)
             }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 24).padding(.vertical, 18)
+            .frame(maxWidth: .infinity, minHeight: 134, alignment: .leading)
+            .background(FridayHorizon())
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        } else {
+            pageHeading
+        }
+    }
+
+    var pageHeading: some View {
+        VStack(alignment: .leading, spacing: 6) {
             Text(copy.title)
                 .font(.system(size: titleSize, weight: .bold)).tracking(-0.5)
                 .foregroundStyle(OB.ink)
@@ -343,7 +362,7 @@ struct OnboardingView: View {
                 .obLabel(state.disclosureText)
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 14).fill(OB.card))
+                .background(FridayGlass())
                 .overlay(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 2).fill(OB.action).frame(width: 4).padding(.vertical, 14)
                         .accessibilityHidden(true)
@@ -437,8 +456,8 @@ struct OnboardingView: View {
             OBStatusTag(on: true, onText: "Allowed")
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 12).fill(OB.card))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(OB.ok, lineWidth: 1.5))
+        .background(FridayGlass(radius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(OB.ok, lineWidth: 1.5))
         .accessibilityElement(children: .ignore)
         .obLabel("\(p.name): allowed")
     }
@@ -478,8 +497,8 @@ struct OnboardingView: View {
                        hint: button == "Allow" ? "macOS asks you once" : "Opens Privacy & Security > \(p.name). Turn on Friday there.")
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 14).fill(current ? OB.cardOn : OB.card))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(current ? OB.action : OB.line, lineWidth: current ? 2 : 1))
+        .background(FridayGlass(radius: 16, accent: current ? OB.action.opacity(0.12) : .clear))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(current ? OB.action : Color.clear, lineWidth: 1.5))
     }
 
     var micNote: String? {
@@ -541,7 +560,7 @@ struct OnboardingView: View {
                          isOn: $state.companion.memoryEnabled, hint: "Memory of your recent tasks and stated preferences")
             }
             .padding(12)
-            .background(RoundedRectangle(cornerRadius: 14).fill(OB.card))
+            .background(FridayGlass())
             openLine
         }
     }
@@ -605,7 +624,7 @@ struct OnboardingView: View {
 
     @ViewBuilder var hero: some View {
         ZStack {
-            OB.sky(scheme)
+            OB.sky(.dark)
             switch flow.step {
             case .agent, .voice: EmptyView()
             case .share: ShareArt(recipients: state.shownRecipients, privateApp: state.captureMode == .app ? (state.sharedApp ?? "One app") : nil)

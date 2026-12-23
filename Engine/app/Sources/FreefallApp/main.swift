@@ -86,6 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         item.button?.setAccessibilityLabel("Friday")
         statusItem = item
 
+        popover.appearance = NSAppearance(named: .darkAqua)
         popover.behavior = .transient
         popover.delegate = self
 
@@ -248,6 +249,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         host.sizingOptions = [.preferredContentSize]
         host.view.setFrameSize(host.preferredContentSize)  // placed from its real size, as the popover
         let p = NSPanel(contentViewController: host)
+        p.appearance = NSAppearance(named: .darkAqua)
         p.styleMask = [.titled, .closable, .fullSizeContentView]
         p.title = "Friday"
         p.titleVisibility = .hidden
@@ -461,6 +463,7 @@ enum AppWindows {
         w.styleMask = style
         w.title = title
         if name == "onboarding" {
+            w.appearance = NSAppearance(named: .darkAqua)
             w.titlebarAppearsTransparent = true
             w.titleVisibility = .hidden
         }

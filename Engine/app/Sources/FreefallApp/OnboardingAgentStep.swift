@@ -89,7 +89,7 @@ extension OnboardingView {
     }
 
     @ViewBuilder var agentStep: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 13) {
             firstLookSection
             signedInSection
             manualSection
@@ -138,8 +138,8 @@ extension OnboardingView {
                         accountRow(cli)
                     }
                 }
-                .background(RoundedRectangle(cornerRadius: 14).fill(OB.card))
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(OB.line, lineWidth: 1))
+                .background(FridayGlass())
+
             }
             if !checkingAccounts, [.signedOut, .apiKeyOnly].contains(state.agentAccounts[.codex]) || state.chatgptSigningIn != .idle {
                 VStack(alignment: .leading, spacing: 6) {
@@ -172,7 +172,7 @@ extension OnboardingView {
             Image(systemName: accountIcon(cli)).font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(selected ? OB.actionText : OB.ink)
                 .frame(width: 34, height: 34)
-                .background(RoundedRectangle(cornerRadius: 9).fill(selected ? OB.action : OB.surface))
+                .background(Circle().fill(selected ? OB.action : OB.surface.opacity(0.7)))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
@@ -240,7 +240,7 @@ extension OnboardingView {
                     }
                 }
                 .padding(14)
-                .background(RoundedRectangle(cornerRadius: 14).fill(OB.card))
+                .background(FridayGlass())
             }
         }
     }

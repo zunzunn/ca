@@ -2,7 +2,20 @@
 
 Friday is a menu-bar assistant for Apple silicon Macs running macOS 14 or later. Its top-center voice panel uses the original Friday on-device dictation flow. The action planner, safety checks, setup, and desktop tools come from the MIT-licensed [Freefall engine](Engine/LICENSE), with local changes for Friday.
 
-![Friday setup preview with sample account data](previews/Friday-setup.png)
+<p align="center">
+  <img src="previews/Friday-setup.png" width="63%" alt="Friday setup in dark mode with a paper plane above a mountain sunset, account choices and the Continue button">
+  <img src="previews/Friday-panel.png" width="31%" alt="Friday’s dark command panel showing the microphone, Live switch, mode selector, sharing notice and recent tasks">
+</p>
+
+## Setup and menu bar
+
+Friday’s setup and command panel stay dark in both macOS appearances. On macOS 26 and later, the controls use Liquid Glass. Earlier releases use translucent materials. The interface respects Reduce Motion and Reduce Transparency.
+
+1. **Choose an agent.** Select a connected account, configure a model manually, or try the demo. Review what Friday shares before you agree.
+2. **Review permissions and voice.** Choose which permissions to grant, then set up speech recognition. The optional practice screen lets you try a task safely.
+3. **Open the panel.** Click the paper plane in the menu bar. Type a request or use the microphone, choose a mode, and check recent tasks. Use **Stop** during a task to cancel it.
+
+To revisit setup, open **Settings → General → Run onboarding again**. Your saved settings and consent stay in place. The previews above use sample accounts and tasks.
 
 ## Talk while Friday works
 

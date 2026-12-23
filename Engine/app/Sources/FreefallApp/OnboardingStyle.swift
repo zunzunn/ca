@@ -13,12 +13,12 @@ enum OB {
     static let ink2Hex = Pair(light: 0x50555F, dark: 0xB4B9C4)
     static let surfaceHex = Pair(light: 0xFFFFFF, dark: 0x17191F)
     static let cardHex = Pair(light: 0xF6F7F9, dark: 0x22252D)
-    static let cardOnHex = Pair(light: 0xF2EFFF, dark: 0x30294F)
+    static let cardOnHex = Pair(light: 0xECF3FF, dark: 0x222F50)
     /// Buttons and the selected border. White text on it passes AA in both modes.
-    static let actionHex = Pair(light: 0x5840C9, dark: 0x755ADF)
+    static let actionHex = Pair(light: 0x2C56C5, dark: 0x425DCE)
     static let actionTextHex = Pair(light: 0xFFFFFF, dark: 0xFFFFFF)
     /// Accent text (links, "Selected"): on surface and card.
-    static let accentTextHex = Pair(light: 0x4831AA, dark: 0xC3BAFF)
+    static let accentTextHex = Pair(light: 0x2449A6, dark: 0xBBCFFF)
     /// Granted.
     static let okHex = Pair(light: 0x137A50, dark: 0x4FD39A)
     static let lineHex = Pair(light: 0xD5D8DE, dark: 0x3A3E48)
@@ -57,8 +57,8 @@ enum OB {
 
     /// The sky band: day in light mode, dusk in dark mode. Hero text sits on
     /// its lightest (light) or darkest (dark) stop; both are checked.
-    static let skyLight: [UInt32] = [0xA9C6F2, 0xD3DCEF, 0xE5E2FF, 0xCCC5FB]
-    static let skyDark: [UInt32] = [0x121A33, 0x1E2747, 0x3B2E4A, 0x413767]
+    static let skyLight: [UInt32] = [0xAACCF7, 0xCBDCFF, 0xDCDFFF, 0xFFDDCF]
+    static let skyDark: [UInt32] = [0x14204C, 0x243973, 0x454E94, 0x805B8F]
 
     static func sky(_ scheme: ColorScheme) -> LinearGradient {
         LinearGradient(colors: (scheme == .dark ? skyDark : skyLight).map { Color(nsColor: NSColor(hex: $0)) },
@@ -125,9 +125,12 @@ struct OBPrimaryButton: ButtonStyle {
             .foregroundStyle(OB.actionText)
             .padding(.horizontal, 20)
             .frame(minHeight: 38)
-            .background(RoundedRectangle(cornerRadius: 10).fill(OB.action))
+            .background(Capsule().fill(OB.action.gradient))
+            .overlay(Capsule().strokeBorder(.white.opacity(0.24), lineWidth: 1))
+            .shadow(color: OB.action.opacity(enabled ? 0.20 : 0), radius: 7, y: 3)
             .opacity(enabled ? (configuration.isPressed ? 0.85 : 1) : 0.45)
-            .contentShape(RoundedRectangle(cornerRadius: 10))
+            .contentShape(Capsule())
+            .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
     }
 }
 
@@ -139,10 +142,10 @@ struct OBSecondaryButton: ButtonStyle {
             .foregroundStyle(OB.ink)
             .padding(.horizontal, 16)
             .frame(minHeight: 36)
-            .background(RoundedRectangle(cornerRadius: 10).fill(OB.card))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(OB.line, lineWidth: 1))
+            .background(FridayGlass(radius: 22))
             .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : 0.45)
-            .contentShape(RoundedRectangle(cornerRadius: 10))
+            .contentShape(Capsule())
+            .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
     }
 }
 
